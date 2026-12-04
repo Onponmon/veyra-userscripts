@@ -2,21 +2,33 @@
 // ==UserScript==
 // @name         Veyra | Guild Dungeon Suite
 // @namespace    https://veyragame.com/
-// @version      0.4.4
+// @version      0.4.5
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @author       Onponmon
 // @description  Damage/EXP tracker, manual loot, Monster Navigator and Targeted Loot. Discord contact: Onponmon.
 // @match        https://demonicscans.org/guild_dungeon_location.php*
+// @match        https://www.demonicscans.org/guild_dungeon_location.php*
 // @match        https://veyragame.com/guild_dungeon_location.php*
+// @match        https://www.veyragame.com/guild_dungeon_location.php*
 // @run-at       document-idle
 // @grant        none
+// @noframes
 // ==/UserScript==
 
 // Consolidation release v0.4.x: independent tested modules, one userscript.
 // Execution order: Tracker -> Direct Loot -> Navigator -> Targeted Loot.
 // Keep existing localStorage and sessionStorage keys for migration.
 // Do not enable the three legacy scripts alongside this suite.
+//
+// v0.4.5 (2026-12-04, from the Dagorath review):
+//  - Hidden-suite notice: when another script's dungeon layout hides the game's
+//    monster list (the Dagorath Transform does), the whole suite sits inside it
+//    and vanishes. A one-line note now appears above that layout instead. It
+//    sends nothing and changes nothing else; x closes it for this page.
+//  - Runs on the www. hosts too; @noframes (no copy inside hidden frames).
+//  - Battle page reads accept a reply with no address (another script's fetch
+//    replacement); the requested address is checked instead.
 //
 // v0.4.4 (2026-12-03, EXP estimate aligned with the Active Wave Suite):
 //  - Tracker: the EXP cap comes from the battle page's #yourStats data-maxhp x
@@ -641,7 +653,7 @@
      const bar = el('div');
      bar.id = `${KEY}-toolbar`;
 
-     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.4.4'));
+     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.4.5'));
 
      statusEl = el('span', `${KEY}-status`, `${joined.length}/${allCards.length} joined`);
      statusEl.setAttribute('role', 'status');
@@ -694,7 +706,7 @@
 
        if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-       const finalUrl = new URL(res.url);
+       const finalUrl = new URL(res.url || entry.url.href, location.href);   // 0.4.5: empty url from another fetch wrapper
        if (finalUrl.origin !== location.origin || !finalUrl.pathname.endsWith('/battle.php')) {
          throw new Error('Unexpected redirect or login');
        }
@@ -1845,7 +1857,7 @@
         const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
         try {
           const response = await fetch(representative.url, {method:'GET', credentials:'same-origin', redirect:'follow', signal:controller.signal, cache:'no-store'});
-          const finalURL = new URL(response.url);
+          const finalURL = new URL(response.url || representative.url, location.href);   // 0.4.5
           if (!response.ok || finalURL.origin !== location.origin || !finalURL.pathname.endsWith('/battle.php')) throw new Error('Unexpected battle response');
           const html = await response.text();
           if (token !== generation) return;
@@ -1873,4 +1885,56 @@
   refresh.addEventListener('click', () => discover(true));
   update();
   discover(false);
+})();
+
+// MODULE 5: Hidden-suite notice v0.1.0 (0.4.5). Display only, sends nothing.
+// Another script's dungeon layout (e.g. the Dagorath Transform) can hide the game's
+// monster list with display:none. The Tracker toolbar, Navigator, Collect Loot and
+// Targeted Loot all live inside that list, so they vanish with it. Say so once.
+(() => {
+  'use strict';
+  const ID = 'v-gdds-hidden-note';
+  const CHECKS_MS = [500, 1500, 3000, 6000, 12000];
+  let dismissed = false;
+
+  const toolbar = () => document.getElementById('v-gddlt-toolbar') || document.getElementById('v-gdmn-root');
+  const hidden = node => !!node && node.isConnected && node.getClientRects().length === 0;
+
+  function outermostHidden(node) {
+    let found = null;
+    for (let n = node.parentElement; n && n !== document.body; n = n.parentElement) {
+      if (getComputedStyle(n).display === 'none') found = n;
+    }
+    return found;
+  }
+
+  function check() {
+    const bar = toolbar();
+    const note = document.getElementById(ID);
+    if (!hidden(bar) || dismissed) { note?.remove(); return; }
+    if (note) return;
+    const layout = document.querySelector('.dgt-group-wrapper');
+    const anchor = layout && !hidden(layout) ? layout : outermostHidden(bar);
+    if (!anchor?.parentElement) return;
+    const box = document.createElement('div');
+    box.id = ID;
+    box.setAttribute('role', 'status');
+    box.style.cssText = 'display:flex;gap:8px;align-items:flex-start;margin:8px 0;padding:8px 10px;border:1px solid #6b5a2a;' +
+      'border-radius:8px;background:#221d10;color:#f1d98a;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;';
+    const text = document.createElement('span');
+    text.style.flex = '1';
+    text.textContent = layout
+      ? 'Guild Dungeon Suite is hidden: the Dagorath Transform layout hides the game’s monster list, where the suite lives (tracker, Collect Loot, Navigator, Targeted Loot). Turn that layout off to use the suite.'
+      : 'Guild Dungeon Suite is hidden: another script hides the game’s monster list, where the suite lives.';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '×';
+    close.title = 'Close for this page';
+    close.style.cssText = 'all:unset;cursor:pointer;padding:0 4px;font-size:16px;line-height:1;';
+    close.addEventListener('click', () => { dismissed = true; box.remove(); });
+    box.append(text, close);
+    anchor.parentElement.insertBefore(box, anchor);
+  }
+
+  CHECKS_MS.forEach(ms => setTimeout(check, ms));
 })();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Battle Panel Suite
 // @namespace    veyra-wilderness-navigator
-// @version      0.5.1
+// @version      0.5.2
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js
 // @description  A panel on every wave and guild dungeon battle for viewing and joining the other monsters in the area: previous / current / next encounter cards, monster-type chips (the whole wave or floor, one type, or a jump to another type), tap to join and open, timers or HP, damage-based loot previews. Tap a loot icon for its details. Sends a request to the game only when you tap a card (join).
@@ -15,6 +15,10 @@
 // ==/UserScript==
 
 /*
+ * 0.5.2 (owner request 2026-12-04, from the Dagorath review): a page read whose reply has no address (another
+ *    script's fetch replacement answering from its cache, e.g. the Dagorath AEngine on guild_dungeon_location.php)
+ *    no longer throws "Invalid URL" and breaks the dungeon roster refresh; the requested address is used instead,
+ *    as in the Active Wave Suite. Nothing else changed.
  * 0.5.1 (phone test 2026-12-02): guild dungeon order is by encounter id (dgmid), not the floor page's row order.
  *    The floor page moves joined monsters to the front, so the list reshuffled after every join. "All", type
  *    lists and positions (dead rows included) now follow dgmid, which never changes. Waves unchanged.
@@ -86,7 +90,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.5.1';
+  const VERSION = '0.5.2';
   const ROOT = 'vwn02-root';
   const KEY = 'vwn02-settings';             // Preserve v0.2/v0.2.1 settings.
   const TIMER_KEY = 'vwn02-timers';          // Preserve existing timer cache.
@@ -551,7 +555,7 @@
   async function getHtml(url, expectedPath, params) {
     const response = await fetch(url, { method:'GET', credentials:'same-origin', cache:'no-store',
       headers:{ Accept:'text/html' } });
-    const final = new URL(response.url);
+    const final = new URL(response.url || url, location.href);   // 0.5.2: empty url from a cached replay
     if (!response.ok || final.origin !== location.origin || final.pathname !== expectedPath ||
         Object.entries(params).some(([key,value]) => final.searchParams.get(key) !== value)) {
       throw Error('Request failed or redirected to another page.');
