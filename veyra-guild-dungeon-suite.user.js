@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Veyra | Guild Dungeon Suite
 // @namespace    https://veyragame.com/
-// @version      0.4.3
+// @version      0.4.4
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @author       Onponmon
@@ -18,6 +18,13 @@
 // Keep existing localStorage and sessionStorage keys for migration.
 // Do not enable the three legacy scripts alongside this suite.
 //
+// v0.4.4 (2026-12-03, EXP estimate aligned with the Active Wave Suite):
+//  - Tracker: the EXP cap comes from the battle page's #yourStats data-maxhp x
+//    data-capfraction when present (exact); the rounded "Deal ~X dmg" text and the
+//    row's max HP x cap % stay as fallbacks. Expected EXP rounds down (was nearest).
+//  - Direct Loot: the reward dialog also reads EXP / gold from a nested `rewards`
+//    object in the dungeon_loot.php reply.
+//
 // v0.4.3 (2026-11-22, phone feedback):
 //  - Targeted Loot v0.1.3: the per-card annotation now sits inside the card's own
 //    content column (above Fight/View) as a compact two-line row, instead of being a
@@ -26,7 +33,7 @@
 //  - Phone (<=600px) only: Tracker shows MY DMG + Expected EXP side by side and the
 //    loot count beside its icons; Navigator and Targeted Loot hide their help lines.
 
-// MODULE 1: Damage & Loot Tracker v0.2.3 (unchanged logic; phone CSS only)
+// MODULE 1: Damage & Loot Tracker v0.2.4 (exact EXP cap from #yourStats data, EXP rounds down)
  (() => {
    'use strict';
 
@@ -505,6 +512,15 @@
        }
      }
 
+     // v0.4.4: exact cap from the battle page's own data (monster max HP x cap fraction),
+     // the same source the Active Wave Suite uses; the "Deal ~X dmg" text is rounded.
+     const statsNode = doc.querySelector('#yourStats[data-maxhp]');
+     const maxHp = decimal(statsNode?.getAttribute('data-maxhp'));
+     const capFraction = decimal(statsNode?.getAttribute('data-capfraction'));
+     if (maxHp > 0 && capFraction > 0 && capFraction <= 1) {
+       capDamage = Math.ceil(maxHp * capFraction);
+     }
+
      return {
        damage,
        items,
@@ -532,7 +548,7 @@
      const eligibleDamage = Math.min(report.damage, cap);
 
      return {
-       value: Math.round(eligibleDamage * report.xpRate),
+       value: Math.floor(eligibleDamage * report.xpRate),
        cap,
        eligibleDamage
      };
@@ -625,7 +641,7 @@
      const bar = el('div');
      bar.id = `${KEY}-toolbar`;
 
-     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.4.3'));
+     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.4.4'));
 
      statusEl = el('span', `${KEY}-status`, `${joined.length}/${allCards.length} joined`);
      statusEl.setAttribute('role', 'status');
@@ -774,7 +790,7 @@
    }
  })();
 
- // MODULE 2: Direct Loot v0.2.0 (independent module, shared installation)
+ // MODULE 2: Direct Loot v0.2.1 (also reads EXP/gold from a nested `rewards` reply; independent module, shared installation)
  (() => {
    'use strict';
    const KEY = 'v-gddl';
@@ -857,8 +873,8 @@
        const match = plainMessage.match(regex);
        return match ? readNumber(match[1]) : null;
      };
-     const exp = readNumber(data.exp ?? data.exp_gained) ?? findReward('exp');
-     const gold = readNumber(data.gold ?? data.gold_gained) ?? findReward('gold');
+     const exp = readNumber(data.exp ?? data.exp_gained ?? data.rewards?.exp) ?? findReward('exp');
+     const gold = readNumber(data.gold ?? data.gold_gained ?? data.rewards?.gold) ?? findReward('gold');
      const items = [];
      function addItems(source) {
        if (!Array.isArray(source)) return;

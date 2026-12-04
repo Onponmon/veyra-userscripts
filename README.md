@@ -12,7 +12,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 | Veyra - Mobile Interface | 0.4.18 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
 | Veyra - Active Wave Suite | 0.11.0 | computer + iPhone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.5.1 | computer + iPhone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
-| Veyra \| Guild Dungeon Suite | 0.4.3 | computer + iPhone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
+| Veyra \| Guild Dungeon Suite | 0.4.4 | computer + iPhone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
 | Veyra - Expedition Suite | 0.1.0 | computer + iPhone | [veyra-expedition-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js) |
 | Veyra - Completionist Tracker | 0.1.2 | computer only | [veyra-completionist-tracker.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-completionist-tracker.user.js) |
 
