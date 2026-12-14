@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.19
+// @version      0.4.20
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -124,6 +124,10 @@
  *        in the menu scrolls its link list (down to the last links) and stops at its ends instead of moving the wave /
  *        dungeon / other page underneath; a swipe on the dimmed page or the menu header does nothing. The game's menu,
  *        its links and its open / close handlers are untouched.
+ * 0.4.20 (user phone test of 0.4.19): the side menu lock worked on wave and dungeon pages but not on others (Collections,
+ *        Achievements). It no longer depends on finding the menu once at start-up and watching one attribute: whether a
+ *        side menu is open is checked at the start of every touch and after every tap (by data-open, an open class, or
+ *        the menu panel actually being on screen), and a menu added to the page later is picked up too. Every page.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -145,7 +149,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.19';
+    const VERSION = '0.4.20';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -492,7 +496,7 @@ html.${P}-phone body:not(.drawer-open) #battleDrawer{right:calc(-100vw - 40px)!i
 /* Side menu (0.4.19): while #sideDrawer is open (html.vmi-menu, set from its data-open), the page behind it can't
    scroll; the menu's link list keeps its scroll to itself (no chaining into the page at its ends). */
 html.${P}-menu,html.${P}-menu body{overflow:hidden!important;}
-html.${P}-phone #sideDrawer .side-nav{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+html.${P}-phone #sideDrawer .side-nav,html.${P}-phone .side-drawer .side-nav{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 
 /* ---------- other pages (0.3.4): long text and sections ---------- */
 /* Long text: 3 lines and a fade, More / Less button under it (tapping the text opens it too). */
@@ -2261,20 +2265,40 @@ body.${P}-gd-guild .${P}-gd-open > .row{display:grid!important;grid-template-col
     // stops a swipe from scrolling the page behind it (iOS ignores overflow:hidden on older versions and chains a
     // scroll past the list's ends into the page). While it is open: html.vmi-menu (overflow:hidden), and a touchmove
     // guard that lets a swipe through only where a box inside the menu can still scroll that way.
-    const menu = { obs: null, y: 0 };
+    // 0.4.20: open-ness is checked live (start of each touch, after each tap, data-open changes anywhere), so a menu
+    // that is added later or opened some other way is still caught.
+    const menu = { on: false, obs: null, y: 0, drawer: null };
 
-    function syncMenuLock() {
-        const open = $('#sideDrawer')?.getAttribute('data-open') === 'true';
-        document.documentElement.classList.toggle(`${P}-menu`, open);
+    function menuDrawer() { return document.getElementById('sideDrawer') || document.querySelector('.side-drawer'); }
+
+    function menuOpen(d) {
+        if (!d) return false;
+        if (d.getAttribute('data-open') === 'true' || d.classList.contains('open') || d.classList.contains('is-open')) return true;
+        if (d.getAttribute('data-open') === 'false') return false;
+        const cs = getComputedStyle(d);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        const r = (d.querySelector('.side-drawer-inner') || d).getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.right > 40;   // the panel is on screen (closed = parked off the left edge)
     }
 
-    function menuTouchStart(e) { menu.y = e.touches[0]?.clientY ?? 0; }
+    function syncMenuLock() {
+        if (!menu.on) return;
+        menu.drawer = menuDrawer();
+        document.documentElement.classList.toggle(`${P}-menu`, menuOpen(menu.drawer));
+    }
+
+    function menuTouchStart(e) {
+        menu.y = e.touches[0]?.clientY ?? 0;
+        syncMenuLock();
+    }
+
+    function menuTap() { setTimeout(syncMenuLock, 0); setTimeout(syncMenuLock, 250); }
 
     function menuTouchMove(e) {
         if (!document.documentElement.classList.contains(`${P}-menu`) || e.touches.length !== 1) return;
         const y = e.touches[0].clientY, dy = y - menu.y; // > 0: finger moves down, the list scrolls up
         menu.y = y;
-        const drawer = $('#sideDrawer');
+        const drawer = menu.drawer;
         for (let n = e.target instanceof Element ? e.target : null; n && drawer?.contains(n); n = n.parentElement) {
             if (n.scrollHeight <= n.clientHeight + 1 || !/(auto|scroll)/.test(getComputedStyle(n).overflowY)) continue;
             const atTop = n.scrollTop <= 0, atEnd = n.scrollTop + n.clientHeight >= n.scrollHeight - 1;
@@ -2285,22 +2309,24 @@ body.${P}-gd-guild .${P}-gd-open > .row{display:grid!important;grid-template-col
     }
 
     function enableMenuLock() {
-        const drawer = $('#sideDrawer');
-        if (menu.obs || !drawer) return;
+        if (menu.on) return;
+        menu.on = true;
         menu.obs = new MutationObserver(syncMenuLock);
-        menu.obs.observe(drawer, { attributes: true, attributeFilter: ['data-open'] });
+        menu.obs.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-open'] });
         document.addEventListener('touchstart', menuTouchStart, { passive: true, capture: true });
         document.addEventListener('touchmove', menuTouchMove, { passive: false, capture: true });
+        document.addEventListener('click', menuTap, true);
         syncMenuLock();
     }
 
     function disableMenuLock() {
-        if (!menu.obs) return;
-        menu.obs.disconnect();
+        if (!menu.on) return;
+        menu.obs?.disconnect();
         document.removeEventListener('touchstart', menuTouchStart, { capture: true });
         document.removeEventListener('touchmove', menuTouchMove, { capture: true });
+        document.removeEventListener('click', menuTap, true);
         document.documentElement.classList.remove(`${P}-menu`);
-        menu.obs = null;
+        Object.assign(menu, { on: false, obs: null, drawer: null });
     }
 
     // ------------------------------------------------- top bar (every page)
