@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.18
+// @version      0.4.19
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -120,6 +120,10 @@
  *        moved to the Expedition Suite, which shows it on desktop too. Removed here (XP_ROLES, xpRoleCss, xpIntents,
  *        data-vmi-intent) so the two never both apply. Contract: this script's expedition CSS never restyles .unit-role
  *        or outlines .unit on the battle board. Everything else unchanged.
+ * 0.4.19 (user request 2026-12-14): while the game's side menu (☰) is open, the page behind it no longer scrolls. A swipe
+ *        in the menu scrolls its link list (down to the last links) and stops at its ends instead of moving the wave /
+ *        dungeon / other page underneath; a swipe on the dimmed page or the menu header does nothing. The game's menu,
+ *        its links and its open / close handlers are untouched.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -141,7 +145,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.18';
+    const VERSION = '0.4.19';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -485,6 +489,10 @@ html.${P}-phone::-webkit-scrollbar,html.${P}-phone body::-webkit-scrollbar{displ
    the EXP numbers and the right edge of every page. Park closed drawers fully off screen; open ones are untouched. */
 html.${P}-phone body:not(.qsdrawer-open) #qsDrawer{right:calc(-100vw - 40px)!important;}
 html.${P}-phone body:not(.drawer-open) #battleDrawer{right:calc(-100vw - 40px)!important;}
+/* Side menu (0.4.19): while #sideDrawer is open (html.vmi-menu, set from its data-open), the page behind it can't
+   scroll; the menu's link list keeps its scroll to itself (no chaining into the page at its ends). */
+html.${P}-menu,html.${P}-menu body{overflow:hidden!important;}
+html.${P}-phone #sideDrawer .side-nav{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 
 /* ---------- other pages (0.3.4): long text and sections ---------- */
 /* Long text: 3 lines and a fade, More / Less button under it (tapping the text opens it too). */
@@ -2248,6 +2256,53 @@ body.${P}-gd-guild .${P}-gd-open > .row{display:grid!important;grid-template-col
         Object.assign(chat, { shield: null, obs: null });
     }
 
+    // ------------------------------------------- side menu scroll lock (0.4.19, every page)
+    // The game's ☰ menu (#sideDrawer, data-open="true" when open) has a scrolling link list (.side-nav) but nothing
+    // stops a swipe from scrolling the page behind it (iOS ignores overflow:hidden on older versions and chains a
+    // scroll past the list's ends into the page). While it is open: html.vmi-menu (overflow:hidden), and a touchmove
+    // guard that lets a swipe through only where a box inside the menu can still scroll that way.
+    const menu = { obs: null, y: 0 };
+
+    function syncMenuLock() {
+        const open = $('#sideDrawer')?.getAttribute('data-open') === 'true';
+        document.documentElement.classList.toggle(`${P}-menu`, open);
+    }
+
+    function menuTouchStart(e) { menu.y = e.touches[0]?.clientY ?? 0; }
+
+    function menuTouchMove(e) {
+        if (!document.documentElement.classList.contains(`${P}-menu`) || e.touches.length !== 1) return;
+        const y = e.touches[0].clientY, dy = y - menu.y; // > 0: finger moves down, the list scrolls up
+        menu.y = y;
+        const drawer = $('#sideDrawer');
+        for (let n = e.target instanceof Element ? e.target : null; n && drawer?.contains(n); n = n.parentElement) {
+            if (n.scrollHeight <= n.clientHeight + 1 || !/(auto|scroll)/.test(getComputedStyle(n).overflowY)) continue;
+            const atTop = n.scrollTop <= 0, atEnd = n.scrollTop + n.clientHeight >= n.scrollHeight - 1;
+            if ((dy > 0 && !atTop) || (dy < 0 && !atEnd) || dy === 0) return; // this box scrolls: let it
+            break;
+        }
+        if (e.cancelable) e.preventDefault();
+    }
+
+    function enableMenuLock() {
+        const drawer = $('#sideDrawer');
+        if (menu.obs || !drawer) return;
+        menu.obs = new MutationObserver(syncMenuLock);
+        menu.obs.observe(drawer, { attributes: true, attributeFilter: ['data-open'] });
+        document.addEventListener('touchstart', menuTouchStart, { passive: true, capture: true });
+        document.addEventListener('touchmove', menuTouchMove, { passive: false, capture: true });
+        syncMenuLock();
+    }
+
+    function disableMenuLock() {
+        if (!menu.obs) return;
+        menu.obs.disconnect();
+        document.removeEventListener('touchstart', menuTouchStart, { capture: true });
+        document.removeEventListener('touchmove', menuTouchMove, { capture: true });
+        document.documentElement.classList.remove(`${P}-menu`);
+        menu.obs = null;
+    }
+
     // ------------------------------------------------- top bar (every page)
 
     const top = { on: false, mail: null, from: null, observer: null, left: null };
@@ -3514,7 +3569,7 @@ ${H} iframe.hunt-frame{flex:1 1 auto!important;display:block!important;width:100
     document.documentElement.dataset.vmi = VERSION;
     const onMedia = () => {
         if (MQ.matches) {
-            enableTop(); enableChatShield();
+            enableTop(); enableChatShield(); enableMenuLock();
             if (WAVE) enable();
             if (BATTLE) enableBattle();
             if (BATTLE || BAR()) enableDock();
@@ -3530,7 +3585,7 @@ ${H} iframe.hunt-frame{flex:1 1 auto!important;display:block!important;width:100
             if (WAVE) disable();
             disableDock();
             if (BATTLE) disableBattle();
-            disableChatShield(); disableTop();
+            disableMenuLock(); disableChatShield(); disableTop();
         }
     };
     if (MQ.addEventListener) MQ.addEventListener('change', onMedia);
