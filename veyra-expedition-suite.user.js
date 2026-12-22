@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Expedition Suite
 // @namespace    veyra-expedition-suite
-// @version      0.2.0
+// @version      0.2.1
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js
 // @author       Onponmon
@@ -19,6 +19,9 @@
 // ==/UserScript==
 
 /*
+ * 0.2.1 (user report 2026-12-22): on the board the chip is now a larger icon with its count (rounds, shield
+ *  points) in a badge, at the tile's left edge, halfway down; the status name is hidden (still in the page as invisible
+ *  text) because the chip sat on the health bar on desktop. Unknown types keep their name showing.
  * 0.2.0 (user request 2026-12-22): Status Icons. An icon in front of the board's status chip (POISON 3, INTERRUPT,
  *  S 120, GUARD, FUSE…) and in front of each line of a unit's info popup ("Status effects"). Only adds an empty <i>;
  *  the game's text stays as it is (other scripts read it).
@@ -136,22 +139,24 @@ html .unit[data-vxs-intent] > .intent-chip{font-weight:700!important;}
   function chipStatus(text) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return null;
-    if (/^FUSE\b/i.test(t)) return { key: 'fuse', tip: `${TIP.fuse} (${t.replace(/^FUSE\s*/i, '').toLowerCase()})` };
-    if (/^INTERRUPT\b/i.test(t)) return { key: 'interrupt', tip: TIP.interrupt };
-    if (/^S \d/.test(t)) return { key: 'shield', tip: `Shield: absorbs ${t.slice(2)} damage before HP` };
-    if (/^GUARD$/i.test(t)) return { key: 'guard', tip: TIP.guard };
+    if (/^FUSE\b/i.test(t)) return { key: 'fuse', tip: `${TIP.fuse} (${t.replace(/^FUSE\s*/i, '').toLowerCase()})`, n: (t.match(/\d+/) || [''])[0] };
+    if (/^INTERRUPT\b/i.test(t)) return { key: 'interrupt', tip: TIP.interrupt, n: '' };
+    if (/^S \d/.test(t)) return { key: 'shield', tip: `Shield: absorbs ${t.slice(2)} damage before HP`, n: t.slice(2) };
+    if (/^GUARD$/i.test(t)) return { key: 'guard', tip: TIP.guard, n: '' };
     const m = t.match(/^(.*?)\s+(\d+)$/);
     const type = m ? m[1] : t;
     const key = (TYPE_ICON.find(([re]) => re.test(type)) || [])[1] || 'other';
     const name = type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
     const tip = (key === 'other' ? name : TIP[key].replace(/^[^:]+/, name)) + (m ? ` (${m[2]} left)` : '');
-    return { key, tip };
+    return { key, tip, n: m ? m[2] : '' };
   }
 
-  function putIcon(doc, host, key, tip) {
+  // n: the count shown as a badge on a board icon (a CSS attr(), so it adds no text to the page).
+  function putIcon(doc, host, key, tip, n) {
     const first = host.firstElementChild;
     if (first && first.classList.contains('vxs-sico')) {
-      if (first.getAttribute('data-vxs-s') === key && (tip == null || first.title === tip)) return;
+      if (first.getAttribute('data-vxs-s') === key && (tip == null || first.title === tip) &&
+        (n == null || first.getAttribute('data-vxs-n') === n)) return;
       first.remove();
     }
     const i = doc.createElement('i');
@@ -159,13 +164,22 @@ html .unit[data-vxs-intent] > .intent-chip{font-weight:700!important;}
     i.setAttribute('data-vxs-s', key);
     i.setAttribute('aria-hidden', 'true');
     if (tip) i.title = tip;
+    if (n != null) i.setAttribute('data-vxs-n', n);
     host.prepend(i);
   }
 
   function markStatuses(doc) {
     for (const chip of doc.querySelectorAll('button.unit > .status-chip')) {
       const s = chipStatus(chip.textContent);
-      if (s) putIcon(doc, chip, s.key, s.tip);
+      if (!s) continue;
+      putIcon(doc, chip, s.key, s.tip, s.n);
+      // Known status: icon only (name hidden, kept as invisible text). Unknown: icon + the game's name.
+      const mode = s.key === 'other' ? 'named' : 'icon';
+      if (chip.getAttribute('data-vxs-chip') !== mode) chip.setAttribute('data-vxs-chip', mode);
+      // The corner icon is placed against its tile; give the tile a position only if the game left it static.
+      const unit = chip.parentElement;
+      if (mode === 'icon' && !unit.hasAttribute('data-vxs-rel') && doc.defaultView.getComputedStyle(unit).position === 'static')
+        unit.setAttribute('data-vxs-rel', '');
     }
     for (const p of doc.querySelectorAll('.inspection-statuses > p')) {
       const key = (POPUP_ICON.find(([re]) => re.test(String(p.textContent || '').trim())) || [])[1];
@@ -178,6 +192,18 @@ html .unit[data-vxs-intent] > .intent-chip{font-weight:700!important;}
     return `html .vxs-sico{display:inline-block!important;width:1.25em!important;height:1.25em!important;margin:0 .2em 0 0!important;
   vertical-align:-.28em!important;background:center/contain no-repeat!important;flex:none!important;font-style:normal!important;}
 html button.unit > .status-chip > .vxs-sico{width:1.15em!important;height:1.15em!important;margin-right:.15em!important;}
+html button.unit[data-vxs-rel]{position:relative!important;}
+html button.unit > .status-chip[data-vxs-chip="icon"]{position:absolute!important;top:calc(50% - 12px)!important;left:2px!important;right:auto!important;bottom:auto!important;
+  z-index:3!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;
+  font-size:0!important;line-height:0!important;color:transparent!important;text-shadow:none!important;transform:none!important;}
+html button.unit > .status-chip[data-vxs-chip="icon"] > .vxs-sico{position:relative!important;width:24px!important;height:24px!important;margin:0!important;
+  vertical-align:top!important;filter:drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1px #000)!important;}
+html button.unit > .status-chip[data-vxs-chip="icon"] > .vxs-sico[data-vxs-n]:not([data-vxs-n=""])::after{content:attr(data-vxs-n);position:absolute;
+  right:-5px;bottom:-4px;min-width:8px;padding:0 3px;border-radius:7px;background:#0b0f17;border:1px solid #e5e7eb;
+  color:#fff;font:700 11px/13px Arial,sans-serif;text-align:center;font-style:normal;}
+@media ${PHONE}{html button.unit > .status-chip[data-vxs-chip="icon"]{top:calc(50% - 10px)!important;left:1px!important;}
+  html button.unit > .status-chip[data-vxs-chip="icon"] > .vxs-sico{width:20px!important;height:20px!important;}
+  html button.unit > .status-chip[data-vxs-chip="icon"] > .vxs-sico[data-vxs-n]:not([data-vxs-n=""])::after{font-size:10px;line-height:12px;}}
 html .inspection-statuses > p > .vxs-sico{width:1.45em!important;height:1.45em!important;margin-right:.35em!important;}
 ${Object.entries(ICONS).map(([k, svg]) => `html .vxs-sico[data-vxs-s="${k}"]{background-image:${uri(svg)}!important;}`).join('\n')}
 `;
