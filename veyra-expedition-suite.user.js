@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Veyra - Expedition Suite
 // @namespace    veyra-expedition-suite
-// @version      0.1.0
+// @version      0.2.0
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js
 // @author       Onponmon
-// @description  Dragon Realm expeditions, desktop and phone. Item Count labels: on the Guild Commission Forge, how many of each requested item you own, whether you have enough, and how many you'd have left. Class Color Banners: on the run battle board, each enemy's role label as a strip in its role colour (warrior, tank, mage, healer, archer, assassin), with an orange edge on enemies about to use an area attack (cone, row…) and a red edge on lethal ones. Works in Stay on iPhone too (it does not run scripts inside the Lodge popup). Read-only: one GET of the lodge's own state when the commissions view opens; nothing is ever sent.
+// @description  Dragon Realm expeditions, desktop and phone. Item Count labels: on the Guild Commission Forge, how many of each requested item you own, whether you have enough, and how many you'd have left. Class Color Banners: on the run battle board, each enemy's role label as a strip in its role colour (warrior, tank, mage, healer, archer, assassin), with an orange edge on enemies about to use an area attack (cone, row…) and a red edge on lethal ones. Status Icons: an icon on each status on the board (poison, burn, bleed, interrupt, shield, guard…) and in a unit's info popup (also Smoke Step, Taunt, Weakened, Exposed). Works in Stay on iPhone too (it does not run scripts inside the Lodge popup). Read-only: one GET of the lodge's own state when the commissions view opens; nothing is ever sent.
 // @match        https://demonicscans.org/event_hunt.php*
 // @match        https://www.demonicscans.org/event_hunt.php*
 // @match        https://veyragame.com/event_hunt.php*
@@ -19,6 +19,9 @@
 // ==/UserScript==
 
 /*
+ * 0.2.0 (user request 2026-12-22): Status Icons. An icon in front of the board's status chip (POISON 3, INTERRUPT,
+ *  S 120, GUARD, FUSE…) and in front of each line of a unit's info popup ("Status effects"). Only adds an empty <i>;
+ *  the game's text stays as it is (other scripts read it).
  * 0.1.0 (packaging step 2, user request 2026-12-02): new piece, two features.
  *  - Item Count labels = "Veyra - Expedition Commission Counts" 0.2.1, code unchanged (its vcc- names and the shared
  *    data-vcc-attached mark are kept, so an old Commission Counts copy still installed stands down instead of doubling).
@@ -84,16 +87,113 @@ html .unit[data-vxs-intent] > .intent-chip{font-weight:700!important;}
     }
   }
 
+  // ---- Status Icons (0.2.0) ----
+  // What the game shows (hunt.js, read 12/22):
+  //  - Board tile: ONE span.status-chip at most, first match of: FUSE n ROUNDS (Clown bombs) > a timed status
+  //    "TYPE n" (u.status entries, type named by the server: POISON seen; BLEED / BURN per Dagorath Expedition
+  //    Auto's Purify logic; STUN / SILENCE / ROOT only in that script's text checks, unconfirmed) > INTERRUPT >
+  //    "S n" (shield points) > GUARD. Lower ones are hidden while a higher one shows.
+  //  - Info popup (tap a unit): section.inspection-statuses with one <p> per effect: "Guard: 40% less incoming
+  //    damage", "Smoke Step: 50% less…", "Taunt: draws adjacent single-target attacks", "Weakened: 35% less damage
+  //    dealt" (key chilled), "Exposed: 30% more damage received", "Interrupted: only Guard is available", each
+  //    "/ N rounds."; then "Shield: N damage absorption remaining."
+  // We add an empty <i class="vxs-sico" data-vxs-s="key"> in front: no text, so the game's text (which the
+  // Dagorath Expedition Auto reads to spot statuses) is unchanged. Board icons get a title naming only their own
+  // status (that script also reads titles inside the tile). Set in the same observer callback as the edges, so
+  // they never blink.
+  const ICON_STROKE = 'stroke="#0b0f17" stroke-width="1" stroke-linejoin="round"';
+  const ICONS = {
+    guard: `<path d="M8 1 14 3v5c0 3.5-2.6 6-6 7-3.4-1-6-3.5-6-7V3z" fill="#cbd5e1" ${ICON_STROKE}/><path d="M8 3v10" stroke="#64748b" stroke-width="1.2"/>`,
+    shield: `<path d="M8 1l6 3.5v7L8 15l-6-3.5v-7z" fill="#38bdf8" ${ICON_STROKE}/><path d="M8 4l3.5 2v4L8 12l-3.5-2V6z" fill="#bae6fd"/>`,
+    interrupt: `<circle cx="8" cy="8" r="6" fill="#fed7aa" stroke="#ea580c" stroke-width="2.4"/><path d="M4 12 12 4" stroke="#ea580c" stroke-width="2.4"/>`,
+    poison: `<path d="M8 1.5S3 7.5 3 10.5a5 5 0 0 0 10 0C13 7.5 8 1.5 8 1.5z" fill="#84cc16" ${ICON_STROKE}/><circle cx="6.4" cy="10.3" r="1.1" fill="#1a2e05"/><circle cx="9.6" cy="10.3" r="1.1" fill="#1a2e05"/><path d="M6.5 12.8h3" stroke="#1a2e05" stroke-width="1"/>`,
+    bleed: `<path d="M8 1.5S3 7.5 3 10.5a5 5 0 0 0 10 0C13 7.5 8 1.5 8 1.5z" fill="#dc2626" ${ICON_STROKE}/><path d="M6 9.5c0 1.5.8 2.5 2 2.8" stroke="#fecaca" stroke-width="1.2" fill="none"/>`,
+    burn: `<path d="M8 1c1 3 5 5 5 9a5 5 0 0 1-10 0c0-2.5 2-3.5 2.5-5.5 1 1.5 1.5 2 2 2C7.5 4.5 7 3 8 1z" fill="#f97316" ${ICON_STROKE}/><path d="M8 8c.5 1.5 2.5 2.3 2.5 4a2.5 2.5 0 0 1-5 0c0-1.2 1-1.8 1.3-2.8.4.6.8.9 1.2.9 0-.8-.3-1.3 0-2.1z" fill="#fde047"/>`,
+    stun: `<path d="M8 1l1.8 4.6 4.9.2-3.8 3.1 1.3 4.7L8 10.9l-4.2 2.7 1.3-4.7-3.8-3.1 4.9-.2z" fill="#facc15" ${ICON_STROKE}/>`,
+    silence: `<path d="M2.5 3h11v7.5H7L4 13.5v-3H2.5z" fill="#c4b5fd" ${ICON_STROKE}/><path d="M3 14 13.5 2" stroke="#7c3aed" stroke-width="2"/>`,
+    root: `<path d="M8 1v8M8 9l-4 5M8 9l4 5M8 9v6M8 5.5 4 4.5M8 4l4-1.5" stroke="#a16207" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+    evade: `<path d="M4.5 12.5a3 3 0 0 1-.3-6 4 4 0 0 1 7.6-.6 3.2 3.2 0 0 1 .2 6.6z" fill="#94a3b8" ${ICON_STROKE}/>`,
+    taunt: `<circle cx="8" cy="8" r="6.5" fill="#f43f5e" ${ICON_STROKE}/><path d="M8 3.8v5.4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="8" cy="12" r="1.2" fill="#fff"/>`,
+    weakened: `<path d="M8 1.5v13M2.4 4.8l11.2 6.4M2.4 11.2l11.2-6.4" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/><path d="M6.3 2.5 8 4l1.7-1.5M6.3 13.5 8 12l1.7 1.5" stroke="#93c5fd" stroke-width="1.3" fill="none"/>`,
+    exposed: `<circle cx="8" cy="8" r="5" fill="none" stroke="#f87171" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="#f87171"/><path d="M8 .8v3.4M8 11.8v3.4M.8 8h3.4M11.8 8h3.4" stroke="#f87171" stroke-width="1.8"/>`,
+    fuse: `<circle cx="7" cy="10" r="5" fill="#7c8aa5" ${ICON_STROKE}/><path d="M10 6.5 12 4" stroke="#a8a29e" stroke-width="1.5"/><circle cx="12.8" cy="3.2" r="1.8" fill="#fb923c"/>`,
+    other: `<circle cx="8" cy="8" r="6.5" fill="#94a3b8" ${ICON_STROKE}/><path d="M6 6.2a2 2 0 1 1 2.6 1.9c-.5.2-.6.6-.6 1.1v.6" stroke="#0b0f17" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="8" cy="12" r="1" fill="#0b0f17"/>`,
+  };
+  // Timed status types (the server's name, any case) → icon. Unknown types get "other" and keep their own text.
+  const TYPE_ICON = [[/poison|venom|toxi/i, 'poison'], [/bleed|blood/i, 'bleed'], [/burn|fire|ignite|scorch/i, 'burn'],
+    [/stun|daze/i, 'stun'], [/silenc/i, 'silence'], [/root|snare|bind|pin/i, 'root'], [/chill|weak|frost/i, 'weakened'],
+    [/expos|vulner|break/i, 'exposed'], [/interrupt/i, 'interrupt'], [/shield/i, 'shield'], [/guard/i, 'guard']];
+  const TIP = {
+    guard: 'Guard: 40% less incoming damage', shield: 'Shield: absorbs damage before HP', interrupt: 'Interrupted: only Guard can be used',
+    poison: 'Poison: damage over time', bleed: 'Bleed: damage over time', burn: 'Burn: damage over time',
+    stun: 'Stun', silence: 'Silence', root: 'Root', weakened: 'Weakened: 35% less damage dealt', exposed: 'Exposed: 30% more damage received',
+    fuse: 'Fuse: explodes when the count reaches 0',
+  };
+  // Info popup lines, by their opening words.
+  const POPUP_ICON = [[/^guard:/i, 'guard'], [/^smoke step:/i, 'evade'], [/^taunt:/i, 'taunt'], [/^weakened:/i, 'weakened'],
+    [/^exposed:/i, 'exposed'], [/^interrupted:/i, 'interrupt'], [/^shield:/i, 'shield']];
+
+  function chipStatus(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return null;
+    if (/^FUSE\b/i.test(t)) return { key: 'fuse', tip: `${TIP.fuse} (${t.replace(/^FUSE\s*/i, '').toLowerCase()})` };
+    if (/^INTERRUPT\b/i.test(t)) return { key: 'interrupt', tip: TIP.interrupt };
+    if (/^S \d/.test(t)) return { key: 'shield', tip: `Shield: absorbs ${t.slice(2)} damage before HP` };
+    if (/^GUARD$/i.test(t)) return { key: 'guard', tip: TIP.guard };
+    const m = t.match(/^(.*?)\s+(\d+)$/);
+    const type = m ? m[1] : t;
+    const key = (TYPE_ICON.find(([re]) => re.test(type)) || [])[1] || 'other';
+    const name = type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
+    const tip = (key === 'other' ? name : TIP[key].replace(/^[^:]+/, name)) + (m ? ` (${m[2]} left)` : '');
+    return { key, tip };
+  }
+
+  function putIcon(doc, host, key, tip) {
+    const first = host.firstElementChild;
+    if (first && first.classList.contains('vxs-sico')) {
+      if (first.getAttribute('data-vxs-s') === key && (tip == null || first.title === tip)) return;
+      first.remove();
+    }
+    const i = doc.createElement('i');
+    i.className = 'vxs-sico';
+    i.setAttribute('data-vxs-s', key);
+    i.setAttribute('aria-hidden', 'true');
+    if (tip) i.title = tip;
+    host.prepend(i);
+  }
+
+  function markStatuses(doc) {
+    for (const chip of doc.querySelectorAll('button.unit > .status-chip')) {
+      const s = chipStatus(chip.textContent);
+      if (s) putIcon(doc, chip, s.key, s.tip);
+    }
+    for (const p of doc.querySelectorAll('.inspection-statuses > p')) {
+      const key = (POPUP_ICON.find(([re]) => re.test(String(p.textContent || '').trim())) || [])[1];
+      if (key) putIcon(doc, p, key, null);
+    }
+  }
+
+  function iconCss() {
+    const uri = svg => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${svg}</svg>`)}")`;
+    return `html .vxs-sico{display:inline-block!important;width:1.25em!important;height:1.25em!important;margin:0 .2em 0 0!important;
+  vertical-align:-.28em!important;background:center/contain no-repeat!important;flex:none!important;font-style:normal!important;}
+html button.unit > .status-chip > .vxs-sico{width:1.15em!important;height:1.15em!important;margin-right:.15em!important;}
+html .inspection-statuses > p > .vxs-sico{width:1.45em!important;height:1.45em!important;margin-right:.35em!important;}
+${Object.entries(ICONS).map(([k, svg]) => `html .vxs-sico[data-vxs-s="${k}"]{background-image:${uri(svg)}!important;}`).join('\n')}
+`;
+  }
+
   function attachBanners(win, doc) {
     const root = doc.documentElement;
     if (!root || !doc.body || root.dataset.vxsBoard) return;  // the other copy (frame / map page) got here first
     root.dataset.vxsBoard = win === window ? 'frame' : 'map';
     const style = doc.createElement('style');
     style.id = 'vxs-board-style';
-    style.textContent = bannerCss();
+    style.textContent = bannerCss() + iconCss();
     (doc.head || root).appendChild(style);
-    new win.MutationObserver(() => markIntents(doc)).observe(doc.body, { childList: true, subtree: true, characterData: true });
-    markIntents(doc);
+    const mark = () => { markIntents(doc); markStatuses(doc); };
+    new win.MutationObserver(mark).observe(doc.body, { childList: true, subtree: true, characterData: true });
+    mark();
   }
 
   // ---- Item Count labels (Commission Counts 0.2.1, unchanged) ----
