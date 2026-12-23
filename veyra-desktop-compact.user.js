@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Veyra - Desktop Compact
 // @namespace    veyra-local-tools
-// @version      0.2.0
+// @version      0.2.1
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @author       Onponmon
-// @description  Computer layout for Veyra, borrowed from the Mobile Interface: monsters, items, rewards, shops, pets, gates, expeditions and the other lists as short rows with small pictures, at most two per row. Winter event: a "Skip animation" button while the carousel spins. Only the look changes; nothing is sent to the game. Does nothing on phones.
+// @description  Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, gates, expeditions and the other lists as short rows with small pictures, at most two per row; smaller tiles on the home page. Winter event: a "Skip animation" button while the carousel spins. Only the look changes; nothing is sent to the game. Does nothing on phones.
 // @match        https://demonicscans.org/*
 // @match        https://www.demonicscans.org/*
 // @match        https://veyragame.com/*
@@ -15,6 +15,8 @@
 // @noframes
 // ==/UserScript==
 /*
+ * 0.2.1 (2026-12-23, owner's desktop test) Wave pages are the game's own again. Home page: the game's own tiles (picture, text
+ *   below), only smaller and as many per row as fit; the gem shop is the game's own again.
  * 0.2.0 (2026-12-23) Dragon Realm expeditions: Hunters' Lodge, guild services, Sanctuary popups and the dialogs of a run
  *   (loot, votes, powers, enemy details) as rows, at most two per row. The run's map and battle board stay the game's.
  * 0.1.0 (2026-12-23) First version. Page styles taken from the Mobile Interface 0.4.25 (its landscape layout is already
@@ -27,7 +29,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.2.0';
+    const VERSION = '0.2.1';
     const P = 'vdc';
     const DESKTOP = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
 
@@ -44,7 +46,7 @@
     // Page name -> layout classes on <body>. A page that isn't listed is not touched.
     const PAGE = (location.pathname.match(/\/(\w+)\.php$/i) || [])[1]?.toLowerCase() || '';
     const LAYOUT = new Map(Object.entries({
-        game_dash: 'dash', gates: 'gates', active_wave: 'wave', battle: 'battle', collections: 'cards', achievements: 'cards',
+        game_dash: 'dash', gates: 'gates', battle: 'battle', collections: 'cards', achievements: 'cards',
         creative_contest: 'contest', olympus: 'oly', inventory: 'items inv', pets: 'items petp', blacksmith: 'smith', merchant: 'shop',
         power_crystals: 'crys', pvp: 'hub pvp', adventurers_guild: 'hub adv', battle_pass: 'bp', player: 'prof', guild_join_create: 'gdir',
         black_merchant: 'bmer', legendary_forge: 'forge', legendary_decraft: 'decr', relics: 'relic', weekly_deals: 'deal', world_map: 'map',
@@ -52,48 +54,21 @@
     if (!LAYOUT) return;
     const classes = LAYOUT.split(' ').map(c => `${P}-${c}`);
 
-    const W = `body.${P}-wave`;
-    const C = `${W} .monster-card`;
     const style = el('style');
     style.id = `${P}-style`;
     style.textContent = `
 /* ---------- home page, game_dash.php ---------- */
-/* Gem shop promos (.ny-gems-shop: Black Friday "Midnight Vault" and the other seasonal shops): one line per tier,
-   tap it to show the game's own bonus lines and buy buttons. Nothing here is ever clicked by the script. */
-body.${P}-dash .ny-gems-shop .vault-sigil,body.${P}-dash .ny-gems-shop .vault-stamp{display:none!important;}
-body.${P}-dash .ny-gems-shop .ny-shop-header{display:block!important;margin:6px 0 10px!important;}
-body.${P}-dash .ny-gems-shop .ny-shop-text h2{font-size:24px!important;line-height:1.1!important;margin:2px 0!important;letter-spacing:0!important;}
-body.${P}-dash .ny-gems-shop .ny-subtext{margin:2px 0 0!important;font-size:13px!important;}
-body.${P}-dash .ny-gems-shop .ny-packs-grid{display:flex!important;flex-direction:column!important;gap:6px!important;}
-body.${P}-dash .ny-gems-shop .ny-pack-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;column-gap:10px;row-gap:8px;min-height:0!important;padding:10px 12px!important;cursor:pointer;transform:none!important;}
-body.${P}-dash .ny-gems-shop .ny-pack-card::after{content:"▸";grid-column:3;grid-row:1;font-size:14px;opacity:.75;text-align:right;}
-body.${P}-dash .ny-gems-shop .ny-pack-card.${P}-open::after{content:"▾";}
-body.${P}-dash .ny-gems-shop .ny-pack-ribbon{position:static!important;grid-column:1;grid-row:1;padding:0!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block!important;}
-body.${P}-dash .ny-gems-shop .ny-pack-meta{grid-column:2;grid-row:1;display:flex!important;align-items:baseline;gap:10px!important;margin:0!important;white-space:nowrap;}
-body.${P}-dash .ny-gems-shop .ny-pack-gems{font-size:15px!important;}
-body.${P}-dash .ny-gems-shop .ny-pack-price{font-size:15px!important;}
-body.${P}-dash .ny-gems-shop .ny-pack-card > :not(.ny-pack-ribbon):not(.ny-pack-meta){grid-column:1/-1;}
-body.${P}-dash .ny-gems-shop .ny-pack-card:not(.${P}-open) > :not(.ny-pack-ribbon):not(.ny-pack-meta){display:none!important;}
-body.${P}-dash .ny-gems-shop .ny-shop-foot{margin-top:8px!important;}
-body.${P}-dash .ny-gems-shop .ny-tiny{font-size:12px!important;}
-/* Core Activities: one row per activity, a 64px picture and the title; the whole row is the game's link. */
-body.${P}-dash .hero-grid{display:flex!important;flex-direction:column!important;gap:6px!important;}
-body.${P}-dash .hero-grid .event-card{width:100%!important;max-width:none!important;margin:0!important;display:grid!important;grid-template-columns:64px minmax(0,1fr);align-items:center;min-height:0!important;overflow:hidden;}
-body.${P}-dash .hero-grid .event-media{width:64px!important;height:64px!important;min-height:0!important;aspect-ratio:auto!important;}
-body.${P}-dash .hero-grid .event-media img{width:64px!important;height:64px!important;object-fit:cover!important;}
-body.${P}-dash .hero-grid .event-badge{font-size:10px!important;padding:1px 4px!important;top:3px!important;left:3px!important;right:auto!important;}
-body.${P}-dash .hero-grid .event-body{padding:6px 10px!important;min-width:0;}
-body.${P}-dash .hero-grid .event-title{font-size:15px!important;margin:0!important;line-height:1.25!important;}
-body.${P}-dash .hero-grid .event-body > div{font-size:13px!important;margin:2px 0 0!important;line-height:1.3!important;}
-body.${P}-dash .hero-grid .event-body > div span[style*="block"]{display:inline!important;margin:0 0 0 4px!important;}
-body.${P}-dash .hero-grid .event-cta{display:none!important;}
-body.${P}-dash .hero-header{margin-bottom:8px!important;}
-/* Game Menu: small icons, 4 per row, name under each (the game's own links). */
-body.${P}-dash .gates-flex{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px!important;}
-body.${P}-dash .gates-flex > a.gate-link{display:block;min-width:0;}
-body.${P}-dash .gates-flex .gate-card{width:auto!important;margin:0!important;border-radius:10px!important;transform:none!important;}
-body.${P}-dash .gates-flex .gate-card img{aspect-ratio:1/1;width:100%!important;height:auto!important;}
-body.${P}-dash .gates-flex .gate-card-name{padding:4px 2px 6px!important;font-size:12px!important;line-height:1.2!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(2.4em + 10px);}
+/* The game's own tiles (picture on top, text below), smaller, as many per row as fit. The rest of the page is the game's. */
+body.${P}-dash .gates-flex{gap:12px!important;}
+body.${P}-dash .gates-flex .gate-card{width:130px!important;}
+body.${P}-dash .gates-flex .gate-card-name{padding:7px 4px 8px!important;font-size:13px!important;line-height:1.25!important;}
+body.${P}-dash .hero-grid{gap:12px!important;}
+body.${P}-dash .hero-grid .event-card{width:200px!important;}
+body.${P}-dash .hero-grid .event-body{padding:9px 10px 11px!important;}
+body.${P}-dash .hero-grid .event-title{font-size:15px!important;line-height:1.25!important;margin:0 0 6px!important;}
+body.${P}-dash .hero-grid .event-body > div{font-size:13px!important;line-height:1.35!important;margin:0 0 8px!important;}
+body.${P}-dash .hero-grid .event-cta{padding:6px 10px!important;font-size:13px!important;}
+body.${P}-dash .hero-grid .event-badge{font-size:10px!important;padding:3px 7px!important;top:6px!important;left:6px!important;}
 /* ---------- All Gates, gates.php ---------- */
 /* One row per gate: 72px picture (ACTIVE badge on it), name and recommended level; the whole row is the game's link. */
 body.${P}-gates .back-row{margin:10px auto 0!important;padding:0 12px!important;}
@@ -567,11 +542,6 @@ body.${P}-gdir .gd-capacity > div{flex:1;margin:0!important;}
 body.${P}-gdir .gd-card-link{grid-column:3;grid-row:2;width:auto!important;min-height:30px!important;margin:2px 0 0!important;padding:3px 10px!important;font-size:0!important;}
 body.${P}-gdir .gd-card-link::after{content:"View";font-size:13px;}
 /* Home: page title and "Active players today" on one line each. */
-body.${P}-dash .container > h1{font-size:22px!important;margin:6px 0!important;}
-body.${P}-dash .active-players-today{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;padding:6px 12px!important;margin:0 0 8px!important;min-height:0!important;}
-body.${P}-dash .active-players-today-note{display:none!important;}
-body.${P}-dash .active-players-today-label{font-size:13px!important;}
-body.${P}-dash .active-players-today-count{font-size:18px!important;line-height:1.3!important;}
 body.${P}-bmer .storePanel > img.banner{height:44px!important;margin:6px 0!important;}
 body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .topbar{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:6px 0!important;}
 body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .topbar .title{font-size:22px!important;line-height:1.2!important;margin:0!important;}
@@ -832,13 +802,7 @@ body.${P}-gd-guild .${P}-gd-od > div:last-child{grid-column:3;grid-row:1/span 2;
 body.${P}-gd-guild .${P}-gd-od .btn{display:inline-flex;align-items:center;min-height:34px;padding:5px 12px!important;font-size:14px;line-height:1.2;margin:0!important;}
 
 /* ---------- desktop: two per row (the phone's landscape layout), readable widths ---------- */
-body.${P}-dash .hero-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;}
-body.${P}-dash .ny-gems-shop .ny-packs-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
 /* Game Menu: rows of a 44px picture and the name. */
-body.${P}-dash .gates-flex{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px 8px!important;}
-body.${P}-dash .gates-flex .gate-card{display:grid!important;grid-template-columns:44px minmax(0,1fr);align-items:center;}
-body.${P}-dash .gates-flex .gate-card img{width:44px!important;height:44px!important;object-fit:cover;}
-body.${P}-dash .gates-flex .gate-card-name{min-height:0!important;padding:4px 12px!important;font-size:14px!important;text-align:left!important;}
 body.${P}-gates .grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));}
 body.${P}-cards .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
 body.${P}-contest .tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
@@ -868,7 +832,6 @@ body.${P}-hub .page-inner{max-width:1180px!important;margin:0 auto!important;}
 body:is(.${P}-bmer,.${P}-forge) img.banner{display:block!important;width:100%!important;height:110px!important;min-height:0!important;object-fit:cover!important;}
 body.${P}-petp > div:is(:has(> a[href*="team="]),:has(> a[href*="qset="])){max-width:1000px;margin:6px auto 0!important;flex-wrap:wrap!important;justify-content:center!important;}
 
-body.${P}-dash .hero-grid .event-badge{font-size:8px!important;padding:1px 3px!important;letter-spacing:0!important;}
 body.${P}-relic .relic-hero h1,body.${P}-gdir .gd-hero h1{font-size:26px!important;line-height:1.2!important;margin:4px 0!important;}
 body.${P}-deal .shell{max-width:1180px!important;margin:0 auto!important;}
 body.${P}-adv .quest-row{grid-template-columns:minmax(0,1fr)!important;}
@@ -879,53 +842,6 @@ body.${P}-crys :is(.crystal-image,.crystal-image img){width:52px!important;heigh
 body.${P}-crys .crystal-card .level-line{justify-content:flex-start!important;margin:0!important;}
 body.${P}-crys .crystal-card .qty-chip{margin:0!important;justify-self:start;}
 body.${P}-crys .crystal-card :is(form,.card-actions){margin:0!important;}
-
-/* ---------- wave pages: monster rows, two side by side ---------- */
-/* CSS only: nothing in a card is moved or marked, so the game's filters and the Active Wave Suite see the same card
-   (slots: wave/slot-contract.md). No !important on display: the game hides filtered cards with inline display:none. */
-${W} .monster-container{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;justify-content:stretch!important;}
-${C}{box-sizing:border-box!important;width:100%!important;max-width:none!important;justify-self:stretch!important;align-self:stretch;
-  display:grid;grid-template-columns:auto 64px minmax(0,1fr) auto auto;align-content:start;align-items:center;
-  grid-template-areas:"sel thumb name race timer" "sel thumb hp hp hp" "sel thumb stats stats act" "sel thumb met met act" "loot loot loot loot loot";
-  column-gap:10px;row-gap:4px;padding:8px 10px!important;text-align:left!important;transform:none!important;}
-${C} > *{grid-column:1/-1;margin:0!important;min-width:0;}
-${C} > img.monster-img{grid-area:thumb;align-self:start;width:64px!important;height:64px!important;max-width:none!important;object-fit:cover;}
-${C} > h3{grid-area:name;font-size:15px!important;line-height:1.3!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-${C} > .monster-race-line{grid-area:race;}
-${C} > .monster-select-row{display:contents!important;}
-${C} .pickWrap{grid-area:sel;position:static!important;align-self:stretch;display:flex!important;align-items:center;margin:0!important;padding:0 8px!important;border-radius:10px!important;}
-${C} .pickWrap > span{display:none!important;}
-${C} > .monster-select-row > .party-chip{grid-area:met;justify-self:start;margin:0!important;}
-${C}:has(> .vws-slot-metrics) > .monster-select-row > .party-chip{display:none!important;}
-${C} > .hp-bar{grid-area:hp;height:8px!important;}
-${C} > .monster-stats{grid-area:stats;display:flex!important;flex-wrap:wrap;align-items:center;gap:2px 12px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;}
-${C} .stat-row{display:flex!important;align-items:center;gap:4px!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;}
-${C} .stat-icon{width:auto!important;height:auto!important;margin:0!important;background:none!important;box-shadow:none!important;font-size:12px!important;}
-${C} .stat-main{display:flex!important;align-items:center;gap:4px!important;}
-${C} .stat-label{display:none!important;}
-${C} .stat-value{font-size:12px!important;white-space:nowrap;font-variant-numeric:tabular-nums;}
-${C} > :is(.join-btn,.continue-btn,a[href*="battle.php"],div:has(> .join-btn,> .continue-btn,> a[href*="battle.php"])){grid-area:act;justify-self:end;align-self:end;}
-${C} :is(.join-btn,.continue-btn){margin:0!important;padding:6px 12px!important;font-size:13px!important;}
-${C} > .death-timer,${C} > div:has(> .death-timer){grid-area:timer;justify-self:end;}
-${C} > .stack-badge{grid-column:auto;}
-${C} > .vws-slot.vws-slot-timer{grid-area:timer;position:static!important;transform:none!important;justify-self:end;max-width:none!important;}
-${C} > .vws-slot.vws-slot-metrics,${C} > .vws-slot.vws-slot-metrics.is-dead{grid-area:met;position:static!important;flex-direction:row!important;
-  flex-wrap:wrap!important;align-items:center!important;margin:0!important;max-width:none!important;}
-${C} > .vws-slot.vws-slot-loot,${C} > .vws-slot.vws-slot-claim{grid-area:loot;margin:2px 0 0!important;}
-/* Claim (idle, one button) sits under View on the right; its result messages are long and get the full line. */
-${C}:has(> .vws-slot-claim) > :is(.join-btn,.continue-btn,a[href*="battle.php"],div:has(> .join-btn,> .continue-btn,> a[href*="battle.php"])){grid-row:3;}
-${C} > .vws-slot.vws-slot-claim:not(.is-done):not(.is-error):not(.is-unsure){grid-area:4/4/5/6;justify-self:end;margin:0!important;}
-${C} > .vws-slot-claim .vws-claim-btn{min-height:30px!important;padding:4px 12px!important;}
-${C} > .vws-slot-loot .vws-item{width:28px!important;height:28px!important;}
-${C} .monster-race-caption{display:none!important;}
-${C} > .monster-race-line{text-align:left!important;}
-${C} .pickWrap{padding:0 5px!important;}
-/* Smaller windows: the race moves under the numbers, so the name keeps its room. */
-@media (max-width:1250px){
-${C}{grid-template-areas:"sel thumb name name timer" "sel thumb hp hp hp" "sel thumb stats act act" "sel thumb met act act" "sel thumb race race race" "loot loot loot loot loot";}
-}
-${W} .auto-summon-img{width:40px!important;height:40px!important;}
-${W} .gate-media{height:120px!important;min-height:0!important;}
 
 /* ---------- battle page: smaller monster and loot pictures ---------- */
 body.${P}-battle #monsterImage{width:auto!important;max-width:100%!important;height:auto!important;max-height:220px!important;object-fit:contain!important;}
@@ -1752,7 +1668,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
     document.addEventListener('click', e => {
         if (!DESKTOP.matches || !(e.target instanceof Element)) return;
         if (e.target.closest('a, button, input, select, textarea, label')) return;
-        e.target.closest(`.${P}-card, body.${P}-dash .ny-gems-shop .ny-pack-card`)?.classList.toggle(`${P}-open`);
+        e.target.closest(`.${P}-card`)?.classList.toggle(`${P}-open`);
     });
 
     // At document-start even <html> may be missing: put the style in when it arrives, the classes when <body> does.
