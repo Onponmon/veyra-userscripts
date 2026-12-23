@@ -10,7 +10,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 | Piece | Version | Runs on | Install |
 | --- | --- | --- | --- |
 | Veyra - Mobile Interface | 0.4.26 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
-| Veyra - Desktop Compact | 0.2.1 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
+| Veyra - Desktop Compact | 0.2.2 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
 | Veyra - Active Wave Suite | 0.11.0 | computer + iPhone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.5.2 | computer + iPhone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
 | Veyra \| Guild Dungeon Suite | 0.4.5 | computer + iPhone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
@@ -21,7 +21,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 **Veyra - Mobile Interface**: Phone layout for Veyra (portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a compact mail chip, chat closes…
 
-**Veyra - Desktop Compact**: Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, gates, expeditions and the other lists as short rows with small pictures, at most two per row; smaller tiles on the home…
+**Veyra - Desktop Compact**: Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, expeditions and the other lists as short rows with small pictures; smaller tiles on the home page. Winter event: a "Skip…
 
 **Veyra - Active Wave Suite**: MY DMG, expected EXP, loot thresholds, expiry timers and Loot X EXP total for active_wave.php, plus one-tap Claim on graveyard cards with a Loot Gained popup (Close & refresh). Replaces the five standalone wave scripts.
 
