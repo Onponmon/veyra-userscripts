@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.20
+// @version      0.4.23
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
-// @description  Phone layout for Veyra (portrait and landscape). Every page: swipeable top-bar stats, a compact mail chip, chat closes on a tap outside it. Home page and All Gates: compact rows and small icons. Wave pages: compact monster rows, type chips, a bottom sheet for Wave Multi Targets / Loot X, Auto Farm folded to one line, HP / Mana on one line, and a usable results popup. Battle pages: monster name + highlighted race on one line, one-row attack buttons with stamina costs, HP/MP + heal strip under them, smaller monster art, one-line folded info sections with live summaries, and a bottom bar (menu, back, quick sets / potions / chat) that holds the Wave Navigator as a previous / next strip. Guild pages: dungeon hall, instance map and Open Dungeons as compact rows, tighter dungeon floor rows. Expeditions (Dragon Realm Hunters' Lodge and runs): full-screen Lodge popup, party members as one-line rows, small icon tiles, compact item cards with one-line stats, crafting recipes as short cards (ingredient icons with have/need, tap for details; finished upgrades hidden), Loot & donations and the Guild Inventory's Donate materials as one row per item (picture, name, count; tap to donate), a compact Guild Vault header, loot as one row per drop with the timer and Confirm pinned, loot results (between levels and at the end) as one row per award (tap for the rolls), compact enemy details, and a map between battles you can see (buttons and section numbers in one row each, the run status as one line, the map tools in a row). Other pages: a slim bottom bar (menu, back, quick sets / potions / chat) instead of the floating buttons, long text clamped to 3 lines with More, tall sections fold under their heading. Install on phone and tablet only.
+// @description  Phone layout for Veyra (portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a compact mail chip, chat closes on a tap outside it. Home page and All Gates: compact rows and small icons. Wave pages: compact monster rows, type chips, a bottom sheet for Wave Multi Targets / Loot X, Auto Farm folded to one line, HP / Mana on one line, and a usable results popup. Battle pages: monster name + highlighted race on one line, one-row attack buttons with stamina costs, HP/MP + heal strip under them, smaller monster art, one-line folded info sections with live summaries, and a bottom bar (menu, back, quick sets / potions / chat) that holds the Wave Navigator as a previous / next strip. Guild pages: dungeon hall, instance map and Open Dungeons as compact rows, tighter dungeon floor rows. Expeditions (Dragon Realm Hunters' Lodge and runs): full-screen Lodge popup, party members as one-line rows, small icon tiles, compact item cards with one-line stats, crafting recipes as short cards (ingredient icons with have/need, tap for details; finished upgrades hidden), Loot & donations and the Guild Inventory's Donate materials as one row per item (picture, name, count; tap to donate), a compact Guild Vault header, loot as one row per drop with the timer and Confirm pinned, loot results (between levels and at the end) as one row per award (tap for the rolls), compact enemy details, and a map between battles you can see (buttons and section numbers in one row each, the run status as one line, the map tools in a row). Other pages: a slim bottom bar (menu, back, quick sets / potions / chat) instead of the floating buttons, long text clamped to 3 lines with More, tall sections fold under their heading. Install on phone and tablet only.
 // @match        https://demonicscans.org/*
 // @match        https://www.demonicscans.org/*
 // @match        https://veyragame.com/*
@@ -128,6 +128,22 @@
  *        Achievements). It no longer depends on finding the menu once at start-up and watching one attribute: whether a
  *        side menu is open is checked at the start of every touch and after every tap (by data-open, an open class, or
  *        the menu panel actually being on screen), and a menu added to the page later is picked up too. Every page.
+ * 0.4.21 (user request 2026-12-23): the remaining pages get the same compact scale. Every page without its own layout: 22px
+ *        page title, tighter panels, the page's "Back to …" button hidden while the bar's ↩ does the same. Collections and
+ *        Achievements: one ~70px row per card (name, count, minimum damage, bar, reward, button), a tap opens the items or
+ *        the description. Stats: compact cards, one line per attribute. Creative contest: short cover, two ads per row.
+ *        Olympus map: compact shop / stable / forge popups.
+ * 0.4.22 (12/23, from the owner's page captures): layouts for the pages that had none. Inventory, Pets, Merchant,
+ *        Blacksmith: one row per item with a small picture, its name and the game's own button; a pet's other buttons and
+ *        sigils on a tap. Power Crystals, PvP and its popups, PvP match, Adventurer's Guild, Battle Pass, Weekly (the
+ *        Damage column no longer cut off), profile, guild directory, Game Updates, Guide. Event map: compact Human
+ *        Sanctuary popups; Lodge caravans, roost and feast with small pictures. Home: one-line "Active players today";
+ *        wave pages: Auto Summon Timers one row each. Fix: a tap on an Inventory title worked the game's fold and ours.
+ * 0.4.23 (12/23, from 14 more captures): the winter event (event_page.php?event=15): short hero and snowman picture, one row
+ *        per boss, prizes five across, small merchant portraits, lists without their own scroll box, short packs and login
+ *        days. Black Merchant, Legendary Forge, Decraft, Relics, Weekly Treasury: one short row or card per item. Guild
+ *        Members (the columns lay on top of each other): two lines per member, tap for the joined date. Treasury and
+ *        its ledger (Amount and Note ran off the screen): two lines per entry. World map: smaller pins.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -149,7 +165,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.20';
+    const VERSION = '0.4.23';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -581,6 +597,920 @@ body.${P}-gates .gate-card .meta{margin:0!important;}
 body.${P}-gates .gate-card .pill{font-size:11px!important;padding:3px 8px!important;}
 body.${P}-gates .gate-card .cta{display:none!important;}
 
+/* ---------- every other page (0.4.21): the same compact scale as the home, gates and guild pages ---------- */
+/* Pages without a layout of their own (inventory, pets, shops, …): page title 22px, tighter panels. The page's own
+   "Back to …" button is hidden while the bottom bar's ↩ chip does the same (it clicks this very link). */
+body.${P}-pg h1{font-size:22px!important;line-height:1.2!important;margin:0 0 6px!important;letter-spacing:0!important;}
+body.${P}-pg .panel{padding:10px 12px!important;margin:8px 0!important;}
+body.${P}-pg.${P}-dk .${P}-pg-back{display:none!important;}
+
+/* Collections and Achievements: one short row per card: name and count, a thin bar, reward and button. A tap on the
+   row opens the needed items / the description. Claimed ones are dimmed, claimable ones get a gold edge. */
+/* The game leaves 0 on the left and 20px on the right of the page here. */
+body.${P}-cards{padding-left:8px!important;padding-right:8px!important;}
+body.${P}-cards .wrap > br{display:none;}
+body.${P}-cards .notice{padding:6px 10px!important;margin:4px 0 8px!important;font-size:12px;line-height:1.4;}
+body.${P}-cards .panel > .desc{font-size:12px!important;line-height:1.4!important;margin:0 0 8px!important;}
+body.${P}-cards .gate-menu{gap:6px!important;margin:6px 0 8px!important;padding:2px 1px!important;scrollbar-width:none!important;}
+body.${P}-cards .gate-menu::-webkit-scrollbar{display:none;}
+body.${P}-cards .gate-tab{min-height:36px!important;padding:0 10px!important;gap:6px!important;font-size:13px;}
+body.${P}-cards .gate-count{font-size:11px!important;padding:1px 5px!important;min-width:0!important;}
+body.${P}-cards .gate-selection{margin:0 0 6px!important;font-size:12px!important;}
+body.${P}-cards .grid{gap:6px!important;}
+body.${P}-cards .${P}-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:start;
+  column-gap:10px!important;row-gap:4px!important;padding:8px 10px!important;border-radius:10px!important;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+body.${P}-cards .${P}-card > .title{grid-column:1;grid-row:1;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-cards .${P}-card > .title::before{content:"▸";display:inline-block;width:14px;font-size:11px;opacity:.6;}
+body.${P}-cards .${P}-card.${P}-open > .title::before{content:"▾";}
+body.${P}-cards .${P}-card.${P}-open > .title{white-space:normal;}
+body.${P}-cards .${P}-card > .row:has(+ .bar){grid-column:2;grid-row:1;margin:0!important;gap:8px!important;font-size:12px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;}
+body.${P}-cards .${P}-card > .row[data-vmi-min]::before{content:"≥ " attr(data-vmi-min) " dmg";color:#9295ac;}
+body.${P}-cards .${P}-card > .bar{grid-column:1/-1;grid-row:2;height:4px!important;}
+body.${P}-cards .${P}-card > .bar + .row{grid-column:1/-1;grid-row:3;margin:0!important;}
+body.${P}-cards .${P}-card > .bar + .row > :first-child{min-width:0;font-size:12px!important;line-height:1.35!important;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;}
+body.${P}-cards .${P}-card.${P}-open > .bar + .row > :first-child{white-space:normal;}
+body.${P}-cards .${P}-card .btn{flex:none;min-height:36px;padding:5px 14px!important;font-size:13px;}
+body.${P}-cards .${P}-card .btn[disabled]{min-height:0;padding:2px 8px!important;font-size:11px;}
+body.${P}-cards .${P}-card:has(.claim-btn:not([disabled])){border-color:#ffd369!important;}
+body.${P}-cards .${P}-card.${P}-done{opacity:.6;}
+body.${P}-cards .${P}-card.${P}-done.${P}-open{opacity:1;}
+body.${P}-cards .${P}-card > .desc,body.${P}-cards .${P}-card > .req-list{grid-column:1/-1;grid-row:4;font-size:12px!important;line-height:1.4!important;}
+body.${P}-cards .${P}-card:not(.${P}-open) > .desc,body.${P}-cards .${P}-card:not(.${P}-open) > .req-list{display:none!important;}
+body.${P}-cards .req-list{gap:4px!important;}
+body.${P}-cards .req-item{padding:4px 8px 4px 4px!important;gap:8px!important;border-radius:8px!important;}
+body.${P}-cards .req-img{width:32px!important;height:32px!important;border-radius:6px!important;}
+body.${P}-cards .req-item > div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;column-gap:8px;}
+
+/* Stats (stats.php, "Attributes"): plain compact cards; each attribute on one line with its buttons. */
+body.${P}-stats .attributes{padding:10px 12px!important;font-size:13px;}
+body.${P}-stats .attributes-header{margin-bottom:8px!important;align-items:center!important;}
+body.${P}-stats .attributes-header :is(.eyebrow,.muted),body.${P}-stats :is(.section-heading,.loadout-header) .eyebrow{display:none!important;}
+body.${P}-stats .attributes h1{margin:0!important;}
+body.${P}-stats .attributes h2{font-size:17px!important;margin:0!important;}
+body.${P}-stats .attributes h3{font-size:14px!important;}
+body.${P}-stats .attributes .small{font-size:11px;line-height:1.45;}
+body.${P}-stats :is(.growth-grid,.breakdown-grid,.loadout-grid){gap:8px!important;}
+body.${P}-stats .attributes .stat-card{padding:10px 12px!important;}
+body.${P}-stats .pool-heading{margin:4px 0 8px!important;flex-wrap:nowrap!important;}
+body.${P}-stats .hero-number{font-size:26px!important;margin-bottom:2px!important;}
+body.${P}-stats .attributes .pool-ring{width:72px!important;height:72px!important;margin:0!important;}
+body.${P}-stats .pool-ring::before{inset:7px!important;}
+body.${P}-stats .pool-ring strong{font-size:13px!important;}
+body.${P}-stats .pool-ring span{font-size:8px!important;}
+body.${P}-stats .core-chips{gap:6px!important;}
+body.${P}-stats .core-chips > div{display:flex;justify-content:space-between;align-items:baseline;padding:5px 8px!important;}
+body.${P}-stats .core-chips strong{font-size:13px!important;}
+body.${P}-stats .points-pill{font-size:15px!important;padding:1px 10px!important;}
+body.${P}-stats .allocation-card > .card-title + .muted{display:none!important;}
+body.${P}-stats .attributes .allocation-row{display:grid!important;grid-template-columns:78px minmax(0,1fr);align-items:center!important;gap:8px!important;padding:6px 0!important;}
+body.${P}-stats .allocation-row > div:first-child{display:grid!important;grid-template-columns:7px minmax(0,1fr);column-gap:6px!important;row-gap:0!important;}
+body.${P}-stats .allocation-row .row-value{grid-column:2;margin:0!important;}
+body.${P}-stats .attributes .allocation-controls{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.3fr)!important;gap:4px!important;}
+body.${P}-stats .attributes .allocation-controls .allocate{min-height:40px!important;min-width:0!important;padding:4px 2px!important;font-size:11px!important;}
+body.${P}-stats .allocation-feedback{min-height:0!important;padding-top:4px!important;}
+body.${P}-stats .section-heading{margin:14px 0 6px!important;text-align:left!important;}
+body.${P}-stats .card-label{margin-bottom:4px!important;}
+body.${P}-stats .section-number{font-size:20px!important;margin-bottom:2px!important;}
+body.${P}-stats .metric-list{margin-top:6px!important;}
+body.${P}-stats .metric-list > div{padding:3px 0!important;}
+body.${P}-stats .permanent-relic-bonuses{margin-top:8px!important;padding-top:8px!important;}
+body.${P}-stats .distribution{margin-top:8px!important;}
+body.${P}-stats .meter{margin-top:3px!important;}
+body.${P}-stats .distribution small{margin-top:1px!important;}
+body.${P}-stats .hp-content{flex-direction:row!important;margin:6px 0!important;gap:16px!important;}
+body.${P}-stats .hp-ring{width:88px!important;height:88px!important;}
+body.${P}-stats .hp-ring::before{inset:8px!important;}
+body.${P}-stats .hp-ring strong{font-size:12px!important;}
+body.${P}-stats .hp-legend{max-width:none!important;}
+body.${P}-stats .hp-legend > div{margin:3px 0!important;}
+body.${P}-stats .hp-legend small{display:inline!important;margin-left:6px;}
+body.${P}-stats .attributes .class-analysis{margin-top:8px!important;}
+body.${P}-stats .attributes .passive-text{margin-top:4px!important;line-height:1.45!important;}
+body.${P}-stats .class-core-grid{grid-template-columns:1fr 1fr!important;gap:6px!important;margin:8px 0!important;}
+body.${P}-stats .class-core-grid > div{padding:6px 8px!important;}
+body.${P}-stats .class-core-grid strong{font-size:12px!important;}
+body.${P}-stats .loadout-section{margin-top:12px!important;padding-top:10px!important;}
+body.${P}-stats .loadout-header{align-items:center!important;flex-wrap:nowrap!important;gap:8px!important;}
+body.${P}-stats .loadout-header .button{min-height:36px!important;padding:5px 10px!important;font-size:11px!important;}
+body.${P}-stats .loadout-note{margin:6px 0 8px!important;}
+body.${P}-stats .loadout-card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:baseline;}
+body.${P}-stats .loadout-card > *{grid-column:1/-1;}
+body.${P}-stats .loadout-card > h3{grid-column:1;grid-row:1;text-align:left!important;}
+body.${P}-stats .loadout-card > .set-number{grid-column:2;grid-row:1;margin:0!important;font-size:18px!important;}
+body.${P}-stats .loadout-card > h3 + .muted{grid-column:1;grid-row:2;text-align:left!important;}
+body.${P}-stats .loadout-card > .set-number + .muted{grid-column:2;grid-row:2;}
+body.${P}-stats .loadout-card > :is(.set-number,.set-number + .muted){text-align:right!important;}
+body.${P}-stats .loadout-meter{margin-top:6px!important;height:6px!important;}
+body.${P}-stats .loadout-card > .metric-list{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;margin-top:2px!important;}
+body.${P}-stats .loadout-card > .metric-list > div{font-size:11px;}
+body.${P}-stats :is(.loadout-details,.pet-details){margin-top:6px!important;padding-top:8px!important;}
+body.${P}-stats .loadout-details :is(th,td){padding:4px 3px!important;}
+body.${P}-stats .loadout-details table{margin-top:6px!important;}
+body.${P}-stats .attributes .pet-set h3{text-align:left!important;}
+body.${P}-stats .combined-stat{margin-top:4px!important;padding-top:5px!important;}
+body.${P}-stats .attributes .source-button{margin-top:6px!important;min-height:36px!important;padding:5px 10px!important;}
+body.${P}-stats .attributes .set-rule{margin-top:6px!important;}
+body.${P}-stats .attributes .pet-entry{margin-top:8px!important;padding-top:8px!important;}
+body.${P}-stats .pet-identity img{width:40px!important;height:40px!important;}
+body.${P}-stats .attributes .pet-numbers{margin-top:4px!important;}
+body.${P}-stats .attributes .stats-dialog{padding:14px!important;}
+body.${P}-stats .attributes .dialog-heading h2{font-size:18px!important;}
+
+/* Creative contest (creative_contest.php): short cover, two ads per row. */
+body.${P}-contest .wrap > .bar{padding:6px 0!important;}
+body.${P}-contest .coverart{height:64px!important;}
+body.${P}-contest .intro{padding:10px 12px!important;}
+body.${P}-contest .intro h1{font-size:22px!important;letter-spacing:0!important;margin:4px 0!important;}
+body.${P}-contest .intro p{font-size:12px!important;line-height:1.45!important;margin:4px 0!important;}
+body.${P}-contest .intro .label{margin-top:6px!important;}
+body.${P}-contest nav{margin:4px 0 10px!important;}
+body.${P}-contest h2{font-size:18px!important;margin:2px 0 8px!important;}
+body.${P}-contest h3{font-size:15px!important;margin:2px 0 6px!important;}
+body.${P}-contest .entry-heading{margin-bottom:8px!important;gap:6px 12px!important;}
+body.${P}-contest :is(.sheet,.proof,.phase){padding:12px!important;}
+body.${P}-contest .tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+body.${P}-contest .tile .copy{padding:6px 8px!important;column-gap:6px!important;}
+body.${P}-contest .tile .copy small{font-size:9px!important;letter-spacing:.04em!important;}
+body.${P}-contest .tile .copy h3{font-size:12px!important;line-height:1.25!important;margin:2px 0 0!important;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;}
+body.${P}-contest .poster span{font-size:10px!important;padding:2px 6px!important;bottom:4px!important;left:4px!important;}
+body.${P}-contest .empty{padding:20px 12px!important;}
+body.${P}-contest #tiers .ec-ranking-board{padding:10px!important;}
+body.${P}-contest #tiers .ec-reward-range{padding:5px 0!important;}
+body.${P}-contest #tiers .ec-reward-item img{width:36px!important;height:36px!important;}
+
+/* Olympus map (olympus.php): the map is the game's; its shop, stable, forge and domain popups are compact. */
+body.${P}-oly .modal{padding:12px!important;border-radius:14px!important;}
+body.${P}-oly .modal h2{font-size:18px!important;margin:0 0 4px!important;}
+body.${P}-oly .modal p,body.${P}-oly .brontes-forge-intro{font-size:13px;line-height:1.4!important;margin:4px 0 8px!important;}
+body.${P}-oly .modal .eyebrow{font-size:9px!important;padding:3px 8px!important;}
+body.${P}-oly .modal-actions{margin-top:10px!important;}
+body.${P}-oly .damon-shop-head{margin-bottom:6px!important;}
+body.${P}-oly .damon-shop-balance{padding:4px 10px!important;font-size:13px;margin-top:4px!important;}
+body.${P}-oly .damon-shop-grid{gap:6px!important;margin-top:6px!important;}
+body.${P}-oly .damon-item-card{grid-template-columns:48px minmax(0,1fr)!important;gap:10px!important;padding:8px!important;border-radius:12px!important;}
+body.${P}-oly .damon-item-img{width:48px!important;height:48px!important;border-radius:10px!important;}
+body.${P}-oly .damon-item-meta{font-size:12px!important;margin-top:2px!important;}
+body.${P}-oly .damon-buy-row{margin-top:6px!important;}
+body.${P}-oly .stable-hidden-section{margin-top:8px!important;padding:8px 10px!important;border-radius:12px!important;font-size:13px;}
+body.${P}-oly .brontes-forge-board{gap:6px!important;margin:8px 0!important;}
+body.${P}-oly .brontes-slot{min-height:84px!important;padding:8px 10px!important;border-radius:12px!important;}
+body.${P}-oly .brontes-slot-title{margin-bottom:4px!important;}
+body.${P}-oly .brontes-empty{min-height:44px!important;font-size:13px;}
+body.${P}-oly .brontes-forge-sigil{width:36px!important;height:36px!important;font-size:18px!important;}
+body.${P}-oly .brontes-forge-cost{padding:6px 10px!important;font-size:13px;}
+body.${P}-oly :is(.brontes-picked,.brontes-pick-card){grid-template-columns:48px minmax(0,1fr)!important;gap:10px!important;}
+body.${P}-oly :is(.brontes-picked,.brontes-pick-card) img{width:48px!important;height:48px!important;border-radius:10px!important;}
+body.${P}-oly .brontes-pick-card{padding:8px!important;border-radius:12px!important;}
+body.${P}-oly .brontes-picker-list{gap:6px!important;margin-top:8px!important;}
+
+/* ---------- item, shop, PvP and list pages (0.4.22) ---------- */
+/* Built from the owner's page captures (2026-12-23). One row per thing: small picture, name, one line of facts, its
+   button on the right. Only the look changes: the order, the buttons and every form are the game's own. */
+
+/* Inventory and Pets share the item row. The name comes from the item's own info button (data-name)
+   and is an element of ours: the game draws the legendary glow with ::before / ::after. The display of
+   .grid and #equipment-controls is never set here: the game folds its inventory sections with it. */
+body.${P}-items .container{padding:4px 10px!important;}
+body.${P}-items .section{margin-bottom:14px!important;}
+body.${P}-items .section-title{font-size:16px!important;margin:0 0 6px!important;text-align:left!important;min-height:28px;line-height:28px;}
+body.${P}-items .grid{gap:6px!important;justify-content:flex-start!important;}
+body.${P}-items .slot-box{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:10px!important;
+  row-gap:2px!important;width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;
+  margin:0!important;padding:6px 8px!important;box-sizing:border-box!important;text-align:left!important;}
+body.${P}-items .slot-box > .${P}-iname{grid-column:2;grid-row:1;min-width:0;
+  font-size:13px;font-weight:700;line-height:1.25;color:#f1f3ff;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+body.${P}-items .slot-box:is(.legendary,.pet-card-legendary) > .${P}-iname{color:#ffd369;}
+body.${P}-items .slot-box > :is(img,.item-container,.pet-img-wrap,.empty){grid-column:1;grid-row:1/span 2;width:44px!important;height:44px!important;
+  min-height:0!important;margin:0!important;}
+body.${P}-items .slot-box > .empty{font-size:9px!important;overflow:hidden;}
+body.${P}-items .slot-box :is(.item-container,.pet-img-wrap) > img{width:100%!important;height:100%!important;object-fit:cover;display:block;}
+body.${P}-items .slot-box > :is(.legend-badge,.equipment-type-badge,.equipment-item-name,.orb-tag){display:none!important;}
+body.${P}-items .slot-box > .info-btn,body.${P}-items .slot-box > div:has(> .info-btn):not(.pet-img-wrap){grid-column:3;grid-row:1;justify-self:end;margin:0!important;}
+body.${P}-items .slot-box .info-btn{width:26px!important;height:26px!important;margin:0!important;}
+body.${P}-items .slot-box > .label{grid-column:2/-1;grid-row:2;display:flex!important;flex-wrap:wrap;align-items:center;gap:0 5px;margin:0!important;
+  min-width:0;font-size:12px!important;font-weight:400!important;line-height:1.35;color:#b9bfda;}
+body.${P}-items .slot-box:has(> .btn) > .label{grid-column:2;}
+body.${P}-items .slot-box .label > br{display:none;}
+body.${P}-items .slot-box .label[data-vmi-type]::before{content:attr(data-vmi-type) " ·";}
+body.${P}-items .slot-box .label > div{order:-1;margin:0!important;font-size:12px!important;}
+body.${P}-items .slot-box .btn{margin:0!important;min-height:30px;padding:4px 12px!important;font-size:12px!important;}
+body.${P}-items .slot-box .label > .btn{margin-left:auto!important;}
+body.${P}-items .slot-box > .btn{grid-column:3;grid-row:2;}
+body.${P}-items .slot-box > .linked-crystals{grid-column:2/-1;grid-row:3;}
+body.${P}-items .linked-crystals{margin:0!important;justify-content:flex-start!important;text-align:left!important;}
+body.${P}-items .slot-box .label > .linked-crystals{order:3;flex:1 1 100%;}
+body.${P}-items .linked-crystal-chip{margin:0!important;padding:2px 8px!important;font-size:11px!important;display:inline-block!important;}
+body.${P}-items .slot-box > .qty-badge{grid-column:2;grid-row:2;justify-self:start;margin:0!important;padding:0!important;}
+body.${P}-items .slot-box:has(> .qty-badge) > .label{grid-column:3;}
+body.${P}-items .slot-box > .pet-element-line{grid-column:2/-1;grid-row:3;justify-self:start;margin:0!important;}
+/* Nothing to press (materials, templates): two per row. */
+body.${P}-inv .slot-box:not(:has(.btn)){width:calc(50% - 3px)!important;grid-template-columns:36px minmax(0,1fr) auto;column-gap:8px!important;}
+body.${P}-inv .slot-box:not(:has(.btn)) > img{width:36px!important;height:36px!important;}
+body.${P}-inv .slot-box:not(:has(.btn)) > .${P}-iname{font-size:12px;}
+body.${P}-inv .set-tabs{margin:4px 0 8px!important;gap:6px!important;scrollbar-width:none;}
+body.${P}-inv .set-tabs::-webkit-scrollbar{display:none;}
+body.${P}-inv .set-tabs .tab{padding:7px 12px!important;font-size:13px!important;white-space:nowrap;}
+body.${P}-inv #equipment-controls{padding:8px!important;margin-bottom:8px!important;}
+body.${P}-inv #equipment-controls > div{gap:6px!important;flex-wrap:nowrap!important;}
+body.${P}-inv #equipment-controls > div > div{min-width:0!important;}
+body.${P}-inv #equipment-controls > div > div:last-child{flex:none!important;}
+body.${P}-inv #equipment-controls label{display:none!important;}
+body.${P}-inv #equipment-controls :is(select,button){min-height:36px;}
+
+/* Pets: picture, name, level and stats, power, a thin EXP bar, and the Equip / Unequip button. Tap for the rest
+   (Links, Promote, Ascend, Awaken, sigils). */
+body.${P}-petp h1{margin-top:4px!important;}
+body.${P}-petp > div:has(> a[href*="team="]){margin:6px 10px 0!important;gap:6px!important;}
+body.${P}-petp > div:has(> a[href*="team="]) > a{flex:1 1 0;min-width:0;padding:8px 4px!important;font-size:12px!important;text-align:center;}
+body.${P}-petp > div:has(> a[href*="qset="]){flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;scrollbar-width:none;}
+body.${P}-petp > div:has(> a[href*="qset="])::-webkit-scrollbar{display:none;}
+body.${P}-petp > div:has(> a[href*="qset="]) > a{flex:none!important;padding:8px 10px!important;}
+body.${P}-petp .${P}-pet{position:relative!important;grid-template-columns:56px minmax(0,1fr)!important;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;}
+body.${P}-petp .${P}-pet > .${P}-iname{padding-right:78px;-webkit-line-clamp:1;}
+body.${P}-petp .${P}-pet:not(.${P}-open) > .label{padding-right:78px;}
+body.${P}-petp .${P}-pet > .label{font-size:11px!important;gap:0;word-spacing:-1px;}
+body.${P}-petp .${P}-pet > .pet-img-wrap{width:56px!important;height:56px!important;align-self:start;}
+body.${P}-petp .${P}-pet .pet-stars-overlay{font-size:9px!important;padding:0 4px!important;bottom:2px!important;line-height:1.3!important;}
+body.${P}-petp .${P}-pet :is(.pet-image-badges,.pet-race){display:none!important;}
+body.${P}-petp .${P}-pet > .label{display:block!important;}
+body.${P}-petp .${P}-pet .pet-power{font-size:11px!important;line-height:1.35!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-petp .${P}-pet .exp-top{font-size:10px!important;color:#9aa0be!important;line-height:1.3;}
+body.${P}-petp .${P}-pet .exp-bar{height:4px!important;margin:1px 0 0!important;}
+body.${P}-petp .${P}-pet .exp-bar-inner{height:100%!important;}
+body.${P}-petp .${P}-pet:not(.${P}-open) :is(.info-btn,.levelup-row,.pet-sigils-panel,.${P}-pet-copies){display:none!important;}
+body.${P}-petp .${P}-pet:not(.${P}-open) .${P}-pet-acts{position:absolute;top:6px;right:8px;margin:0!important;}
+body.${P}-petp .${P}-pet:not(.${P}-open) .${P}-pet-acts > .btn:not(:first-child){display:none!important;}
+body.${P}-petp .${P}-pet.${P}-open > :not(.pet-img-wrap):not(.label):not(.${P}-iname){grid-column:1/-1;}
+body.${P}-petp .${P}-pet.${P}-open .pet-power{white-space:normal;}
+body.${P}-petp .${P}-pet .info-btn{width:22px!important;height:22px!important;}
+body.${P}-petp .${P}-pet.${P}-open .${P}-pet-acts{justify-content:flex-start!important;gap:6px!important;margin:6px 0 0!important;}
+body.${P}-petp .levelup-row{margin:6px 0 0!important;}
+body.${P}-petp .levelup-row .btn{min-height:34px!important;height:auto!important;}
+body.${P}-petp .pet-sigils-panel{margin-top:8px!important;padding:6px!important;}
+body.${P}-petp .pet-sigils-title{font-size:10px!important;margin:0 0 4px!important;}
+body.${P}-petp .pet-sigils-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;}
+body.${P}-petp .pet-sigil-slot{width:auto!important;min-width:0!important;min-height:40px!important;padding:4px!important;gap:5px!important;}
+body.${P}-petp .pet-sigil-orb{width:24px!important;height:24px!important;flex:none!important;}
+body.${P}-petp .pet-sigil-copy{min-width:0;}
+body.${P}-petp .pet-sigil-copy > *{font-size:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-petp .empty.slot-box{display:flex!important;flex-direction:row!important;flex-wrap:wrap;justify-content:flex-start!important;gap:4px 8px!important;}
+body.${P}-petp .empty.slot-box > *{margin:0!important;}
+body.${P}-petp .pet-gen-tag{padding:2px 8px!important;font-size:10px!important;}
+
+/* Blacksmith: picture, name, stats and Forge on one line, the materials under it. */
+body.${P}-smith .container{padding:8px 10px!important;}
+body.${P}-smith .topbar{margin:0 0 6px!important;}
+body.${P}-smith .topbar .title{font-size:22px!important;letter-spacing:0!important;}
+body.${P}-smith .gate-menu{gap:6px!important;margin:4px 0!important;padding:2px 1px!important;scrollbar-width:none!important;}
+body.${P}-smith .gate-menu::-webkit-scrollbar{display:none;}
+body.${P}-smith .gate-tab{min-height:36px!important;padding:0 10px!important;font-size:13px!important;}
+body.${P}-smith .gate-count{font-size:11px!important;padding:1px 5px!important;min-width:0!important;}
+body.${P}-smith .gate-selection{margin:2px 0 6px!important;font-size:12px!important;}
+body.${P}-smith .recipe-grid{gap:6px!important;}
+body.${P}-smith .recipe-grid > .card{display:grid!important;grid-template-columns:48px minmax(0,1fr) 26px auto;align-items:center;column-gap:10px!important;
+  row-gap:2px!important;padding:8px!important;min-height:0!important;text-align:left!important;border-radius:10px!important;}
+body.${P}-smith .card > .hover-wrap{display:contents!important;}
+body.${P}-smith .card .result-img{grid-column:1;grid-row:1/span 2;width:48px!important;height:48px!important;margin:0!important;border-radius:8px!important;}
+body.${P}-smith .card > .hover-wrap > .info-btn{grid-column:3;grid-row:1/span 2;position:static!important;width:26px!important;height:26px!important;margin:0!important;transform:none!important;}
+body.${P}-smith .card > :is(.legendary-badge,.mythical-badge,.sparkles){display:none!important;}
+body.${P}-smith .card > .result-name{grid-column:2;grid-row:1;margin:0!important;font-size:14px!important;line-height:1.25!important;text-align:left!important;}
+body.${P}-smith .card.legendary > .result-name{color:#ffd369!important;}
+body.${P}-smith .card.mythical > .result-name{color:#9be7f5!important;}
+body.${P}-smith .card > :is(.result-attack,.result-defense){grid-column:2;grid-row:2;margin:0!important;font-size:12px!important;white-space:nowrap;justify-self:start;}
+body.${P}-smith .card > .result-attack + .result-defense{margin-left:88px!important;}
+body.${P}-smith .card > .forge{grid-column:4;grid-row:1/span 2;margin:0!important;width:auto!important;}
+body.${P}-smith .card > .forge .forge-btn{width:auto!important;min-height:36px;margin:0!important;padding:6px 12px!important;}
+body.${P}-smith .card > .reqs{grid-column:1/-1;grid-row:3;justify-content:flex-start!important;gap:4px 10px!important;margin:4px 0 0!important;}
+body.${P}-smith .reqs .req{flex-direction:row!important;align-items:center!important;gap:4px!important;width:auto!important;margin:0!important;}
+body.${P}-smith .reqs .req img{width:26px!important;height:26px!important;margin:0!important;border-radius:5px!important;}
+body.${P}-smith .reqs .qty{margin:0!important;font-size:11px!important;font-variant-numeric:tabular-nums;}
+
+/* Merchant: one row per item; amount and Buy on the right. Gem packs: one line and two small buttons. */
+body.${P}-shop .topbar-actions{gap:10px!important;}
+body.${P}-shop h1{margin:0!important;white-space:nowrap;}
+body.${P}-shop .topbar-actions .muted{font-size:12px;line-height:1.35;}
+body.${P}-shop .panel h2{font-size:17px!important;margin:0!important;}
+body.${P}-shop .curr-badge{padding:3px 10px!important;font-size:12px!important;}
+body.${P}-shop .panel > .grid{gap:6px!important;margin-top:8px!important;grid-template-columns:minmax(0,1fr)!important;}
+body.${P}-shop .panel > .grid > .card{display:grid!important;grid-template-columns:48px minmax(0,1fr)!important;align-items:center!important;gap:10px!important;
+  padding:6px 8px!important;min-height:0!important;}
+body.${P}-shop .card .thumb{width:48px!important;height:48px!important;min-width:0!important;}
+body.${P}-shop .card .thumb img{width:100%!important;height:100%!important;}
+body.${P}-shop .card .info{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px!important;min-width:0;}
+body.${P}-shop .card .info > .row{margin:0!important;}
+body.${P}-shop .card .info > .row:first-child{grid-column:1/-1;flex-wrap:nowrap!important;}
+body.${P}-shop .card .name{font-size:14px!important;line-height:1.25;min-width:0;}
+body.${P}-shop .card .chip{font-size:9px!important;padding:1px 6px!important;}
+body.${P}-shop .card .info-btn{width:26px!important;height:26px!important;}
+body.${P}-shop .card .info > .row:nth-child(2){flex-direction:column!important;align-items:flex-start!important;gap:0!important;font-size:12px;line-height:1.35;}
+body.${P}-shop .card .info > .row:nth-child(2) > *{font-size:12px!important;}
+body.${P}-shop .card .actions{display:flex!important;flex-direction:row!important;align-items:center;gap:6px!important;margin:0!important;}
+body.${P}-shop .card .qty-wrap{padding:0!important;gap:0!important;width:auto!important;margin:0!important;}
+body.${P}-shop .card .qty-btn{width:32px!important;height:34px!important;}
+body.${P}-shop .card .qty-input{width:34px!important;min-width:0!important;padding:0!important;}
+body.${P}-shop .card .buy-btn{width:auto!important;min-height:36px;margin:0!important;padding:4px 14px!important;}
+body.${P}-shop .gems-shop{width:100%;padding:0!important;}
+body.${P}-shop .gems-shop .shop-icon{display:none!important;}
+body.${P}-shop .gems-shop .shop-header{margin:0 0 8px!important;}
+body.${P}-shop .gems-shop .subtext{font-size:12px!important;line-height:1.35!important;margin:2px 0 0!important;}
+body.${P}-shop .packs-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+body.${P}-shop .pack-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px!important;padding:8px 10px!important;min-height:0!important;}
+body.${P}-shop .pack-card > .badge{position:static!important;justify-self:start;font-size:10px!important;}
+body.${P}-shop .pack-card > .pack-meta{display:flex!important;align-items:baseline;gap:12px!important;margin:0!important;}
+body.${P}-shop .pack-meta :is(.pack-gems,.pack-price){font-size:15px!important;}
+body.${P}-shop .pack-card > .pack-cta-row{grid-column:1/-1;display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important;margin:0!important;}
+body.${P}-shop .pack-cta{min-height:36px!important;padding:4px 8px!important;font-size:11px!important;line-height:1.25!important;margin:0!important;}
+
+/* Power Crystals: each equipment slot is one row with its four crystal places under it. */
+body.${P}-crys .page-wrap{padding:8px 10px!important;}
+body.${P}-crys .top-actions{margin:0 0 6px!important;gap:6px!important;}
+body.${P}-crys .top-actions .btn{min-height:32px!important;padding:5px 10px!important;font-size:12px!important;}
+body.${P}-crys .hero{padding:10px 12px!important;gap:8px!important;margin:0 0 8px!important;}
+body.${P}-crys :is(.hero,.panel-head) p{font-size:12px!important;line-height:1.35!important;margin:2px 0 0!important;}
+body.${P}-crys .hero-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important;width:100%;}
+body.${P}-crys .hero-chip{min-width:0!important;padding:5px 6px!important;}
+body.${P}-crys .hero-chip .n{font-size:14px!important;line-height:1.3!important;margin:0!important;}
+body.${P}-crys .hero-chip .l{font-size:10px!important;}
+body.${P}-crys .notice{padding:6px 10px!important;margin:0 0 8px!important;font-size:12px!important;line-height:1.35!important;gap:8px!important;}
+body.${P}-crys .panel-head{margin:0 0 8px!important;padding:0!important;}
+body.${P}-crys .panel-head h2{font-size:17px!important;margin:0!important;}
+body.${P}-crys .socket-sets{margin-top:6px!important;gap:6px!important;}
+body.${P}-crys .socket-sets .btn{min-height:36px!important;padding:5px 12px!important;font-size:13px!important;}
+body.${P}-crys .equipment-grid{gap:6px!important;grid-template-columns:minmax(0,1fr)!important;}
+body.${P}-crys .equipment-card{display:grid!important;grid-template-columns:52px minmax(0,1fr)!important;align-items:center;gap:4px 10px!important;padding:8px!important;min-height:0!important;border-radius:12px!important;}
+body.${P}-crys .equip-left{display:contents!important;}
+body.${P}-crys .art-button{grid-column:1;grid-row:1;width:52px!important;height:52px!important;padding:0!important;}
+body.${P}-crys :is(.art-button .art-frame,.art-button img){width:52px!important;height:52px!important;min-height:0!important;border-radius:8px!important;padding:0!important;margin:0!important;}
+body.${P}-crys .legend-ribbon{display:none!important;}
+body.${P}-crys .equipment-card.legendary strong{color:#ffd369;}
+body.${P}-crys .equipment-card > div:last-child{grid-column:2;grid-row:1;min-width:0;font-size:13px;line-height:1.35;}
+body.${P}-crys .equipment-card > div:last-child :is(strong,small){font-size:12px!important;}
+body.${P}-crys .stat-pills{display:inline-flex!important;gap:6px!important;margin:0 0 0 6px!important;}
+body.${P}-crys .stat-pills .pill{padding:0!important;border:0!important;background:none!important;font-size:11px!important;color:#b9bfda;}
+body.${P}-crys .slot-row{grid-column:1/-1;grid-row:2;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px!important;width:100%!important;margin:0!important;}
+body.${P}-crys .slot-btn{width:auto!important;height:38px!important;min-width:0!important;}
+body.${P}-crys .slot-btn img{height:32px!important;width:auto!important;max-width:100%;object-fit:contain;}
+body.${P}-crys .linked-thumb-row{display:none!important;}
+body.${P}-crys :is(.crystal-grid,.inactive-grid){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;}
+body.${P}-crys .crystal-card{padding:6px!important;min-width:0!important;gap:4px!important;}
+body.${P}-crys .crystal-image{width:64px!important;height:64px!important;min-height:0!important;margin:0 auto!important;padding:0!important;}
+body.${P}-crys .crystal-image img{width:64px!important;height:64px!important;}
+body.${P}-crys .crystal-card .star-badge{top:auto!important;bottom:0!important;padding:0 5px!important;font-size:9px!important;line-height:1.5!important;}
+body.${P}-crys .crystal-card .qty-chip{min-height:0!important;margin:0 auto!important;padding:1px 8px!important;font-size:11px!important;}
+body.${P}-crys .crystal-card .level-line span{font-size:11px!important;}
+body.${P}-crys .crystal-card .level-line{font-size:11px!important;margin:2px 0!important;flex-wrap:wrap;justify-content:center;gap:0 6px!important;}
+body.${P}-crys .crystal-card .btn{min-height:32px!important;padding:4px 6px!important;font-size:11px!important;}
+body.${P}-crys .crystal-card .card-actions{gap:4px!important;margin:0!important;}
+
+/* PvP season and Adventurer's Guild: same skeleton (picture strips, sections, pills). */
+body.${P}-hub .page-wrap{padding:6px 10px!important;box-sizing:border-box!important;}
+body.${P}-hub .page-inner{width:100%!important;max-width:none!important;padding:0!important;margin:0!important;}
+body.${P}-hub .back-row{margin:0 0 6px!important;}
+body.${P}-hub .back-btn{padding:5px 12px!important;font-size:12px!important;}
+body.${P}-hub .panel--banner{padding:0!important;min-height:0!important;height:auto!important;overflow:hidden;}
+body.${P}-hub :is(.banner-img,.section-banner-img,.party-card-image){display:block;width:100%!important;height:64px!important;min-height:0!important;max-height:none!important;object-fit:cover!important;}
+body.${P}-hub .section-banner{margin:0 0 8px!important;height:64px!important;min-height:0!important;overflow:hidden;}
+body.${P}-hub .banner{padding:10px 12px!important;margin:0 0 8px!important;border-radius:12px!important;}
+body.${P}-hub .banner-content{gap:8px!important;}
+body.${P}-hub .banner-label{display:none!important;}
+body.${P}-hub .banner-title{margin:0 0 4px!important;}
+body.${P}-hub :is(.banner-subtitle,.section-subtitle,.section-note,.quest-rule){font-size:12px!important;line-height:1.4!important;}
+body.${P}-hub .banner-subtitle{margin:0 0 6px!important;}
+body.${P}-hub :is(.banner-pill-row,.section-stat-row){gap:4px!important;margin-top:4px!important;}
+body.${P}-hub :is(.banner-pill,.info-pill){padding:3px 8px!important;}
+body.${P}-hub .banner-content > *{min-width:0;max-width:100%;}
+body.${P}-hub .banner-badge{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;padding:8px 10px!important;gap:2px!important;border-radius:10px!important;}
+body.${P}-hub .banner-badge-value{font-size:14px!important;}
+body.${P}-hub .banner-badge-note{font-size:12px!important;line-height:1.4!important;}
+body.${P}-hub .section{padding:10px 12px!important;margin:0 0 8px!important;border-radius:12px!important;}
+body.${P}-hub .section-header{gap:8px!important;margin:0 0 6px!important;}
+body.${P}-hub .grid,body.${P}-hub .grid-col{gap:0!important;}
+body.${P}-hub .quest-rule{padding:6px 10px!important;margin:4px 0!important;}
+
+/* PvP */
+body.${P}-pvp :is(.action-btn,.section-btn,.danger-btn,.reward-trigger){padding:8px 12px!important;font-size:11px!important;letter-spacing:.02em!important;}
+body.${P}-pvp .reward-trigger-row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important;margin-top:8px!important;}
+body.${P}-pvp .reward-trigger{min-width:0!important;width:auto!important;white-space:normal!important;line-height:1.25!important;padding:6px 4px!important;font-size:10px!important;border-radius:10px!important;text-align:center;}
+body.${P}-pvp .button-row{gap:6px!important;margin-top:8px!important;}
+body.${P}-pvp .party-card{padding:8px!important;gap:8px!important;}
+body.${P}-pvp .party-name{font-size:16px!important;}
+body.${P}-pvp .shop-list{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+body.${P}-pvp .shop-card{display:grid!important;grid-template-columns:44px minmax(0,1fr)!important;align-items:center;gap:10px!important;padding:6px 8px!important;}
+body.${P}-pvp :is(.shop-thumb-wrap,.shop-thumb){width:44px!important;height:44px!important;min-height:0!important;margin:0!important;}
+body.${P}-pvp .shop-main{display:grid!important;grid-template-columns:minmax(0,1fr) 26px auto!important;align-items:center;gap:0 8px!important;min-width:0;}
+body.${P}-pvp .shop-main > *{grid-column:1;margin:0!important;min-height:0!important;text-align:left!important;}
+body.${P}-pvp .shop-name{font-size:13px!important;line-height:1.25!important;height:auto!important;}
+body.${P}-pvp .shop-card{position:relative;}
+body.${P}-pvp .shop-thumb-wrap{position:static!important;}
+body.${P}-pvp .shop-info-btn{position:absolute!important;top:50%!important;right:122px!important;bottom:auto!important;left:auto!important;margin-top:-13px!important;}
+body.${P}-pvp .shop-main > .shop-buy-row{grid-column:3;grid-row:1/span 3;width:106px!important;display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-end;gap:4px!important;}
+body.${P}-pvp .shop-buy-row > *{flex:0 0 auto!important;min-width:0!important;box-sizing:border-box;}
+body.${P}-pvp .shop-buy-row > input{width:46px!important;height:34px!important;padding:2px 6px!important;}
+body.${P}-pvp .shop-buy-row > button{width:56px!important;height:34px!important;padding:2px!important;}
+body.${P}-pvp .leaderboard-list{gap:4px!important;}
+body.${P}-pvp .leader-card{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;padding:5px 8px!important;gap:8px!important;border-radius:10px!important;}
+body.${P}-pvp .leader-left{gap:8px!important;min-width:0;}
+body.${P}-pvp .leader-avatar{width:32px!important;height:32px!important;}
+body.${P}-pvp .leader-score{width:auto!important;padding:2px 8px!important;font-size:12px!important;flex:none;}
+body.${P}-pvp .leader-card > .info-pill{flex:none;}
+body.${P}-pvp .rank-chip{height:auto!important;min-height:0!important;min-width:30px!important;padding:2px 4px!important;font-size:11px!important;}
+body.${P}-pvp .leader-name{font-size:13px!important;line-height:1.3!important;}
+body.${P}-pvp .leader-meta-line{font-size:11px!important;line-height:1.3!important;margin:0!important;}
+body.${P}-pvp .member-list{gap:4px!important;}
+body.${P}-pvp .member-card{padding:5px 8px!important;border-radius:10px!important;}
+body.${P}-pvp .member-main{gap:8px!important;}
+body.${P}-pvp .member-main .avatar{width:36px!important;height:36px!important;}
+body.${P}-pvp :is(.member-name,.member-meta-line){font-size:12px!important;line-height:1.35!important;margin:0!important;}
+body.${P}-pvp .pattern-mode-card{padding:8px 10px!important;}
+body.${P}-pvp .strategy-tabs{gap:6px!important;}
+body.${P}-pvp .strategy-tabs button{padding:6px 4px!important;}
+body.${P}-pvp .pattern-settings-grid{gap:6px!important;}
+body.${P}-pvp .priority-box{padding:8px!important;margin:6px 0!important;}
+body.${P}-pvp .pattern-grid{gap:4px!important;}
+body.${P}-pvp .pattern-row{display:grid!important;grid-template-columns:44px minmax(0,1fr) 84px!important;align-items:center;gap:8px!important;padding:4px 8px!important;}
+body.${P}-pvp .pattern-rank{font-size:11px!important;}
+body.${P}-pvp .pattern-check{font-size:10px!important;line-height:1.2!important;gap:5px!important;margin:0!important;}
+body.${P}-pvp .pattern-check input{flex:none;}
+body.${P}-pvp .pattern-mode-card select{min-height:36px!important;padding:6px 8px!important;}
+body.${P}-pvp .ram-grid{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+body.${P}-pvp .ram-piece{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px!important;padding:8px!important;}
+body.${P}-pvp .ram-piece > :is(img,.ram-art){grid-column:1;grid-row:1/span 4;}
+body.${P}-pvp .ram-piece img{width:52px!important;height:52px!important;aspect-ratio:auto!important;}
+body.${P}-pvp .ram-art{display:flex!important;flex-direction:column;gap:4px!important;}
+body.${P}-pvp .ram-art > span,body.${P}-pvp .ram-alt > span{display:none!important;}
+body.${P}-pvp .ram-piece > :is(strong,small){grid-column:2;font-size:12px!important;line-height:1.35!important;margin:0!important;}
+body.${P}-pvp .ram-piece > strong{font-size:14px!important;}
+body.${P}-pvp .ram-piece > form{grid-column:1/-1;display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px!important;margin:6px 0 0!important;}
+body.${P}-pvp .ram-piece > form > small{font-size:11px!important;line-height:1.35!important;}
+/* PvP popups: rewards two per row, achievements tighter. */
+body.${P}-pvp .rewardModal{padding:8px!important;}
+body.${P}-pvp .rewardHead,body.${P}-pvp .achievementModalHead{padding:8px 12px!important;}
+body.${P}-pvp .rewardBody{padding:8px!important;}
+body.${P}-pvp .rewardLine{padding:8px!important;margin:0 0 6px!important;font-size:12px;line-height:1.4;}
+body.${P}-pvp .rewardGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;}
+body.${P}-pvp .rewardCard{padding:4px 6px!important;gap:8px!important;align-items:center!important;min-width:0;}
+body.${P}-pvp .rewardCard img{width:32px!important;height:32px!important;}
+body.${P}-pvp .rewardCard :is(div,strong){font-size:12px!important;line-height:1.3!important;min-width:0;}
+body.${P}-pvp .achievementModalBody{padding:8px!important;}
+body.${P}-pvp .achievementTabs{gap:6px!important;}
+body.${P}-pvp .achievement-grid{gap:6px!important;}
+body.${P}-pvp .achievement-card{padding:8px 10px!important;border-radius:10px!important;}
+body.${P}-pvp .achievement-title{font-size:13px!important;}
+body.${P}-pvp .achievement-desc{font-size:11px!important;margin:0!important;}
+body.${P}-pvp .achievement-tier{font-size:9px!important;padding:2px 8px!important;}
+body.${P}-pvp .achievement-progress-line{margin-top:2px!important;font-size:11px!important;}
+body.${P}-pvp .achievement-bar{height:5px!important;margin:2px 0!important;}
+body.${P}-pvp .achievement-actions{margin-top:4px!important;}
+/* PvP match: the fighter cards are only as tall as what is in them. */
+body.${P}-pvpb .formation--solo .pSlot{min-height:0!important;height:auto!important;}
+body.${P}-pvpb .formation--solo .pSlot > :is(.emptyResource,.fighterEffectHint:empty){display:none!important;}
+body.${P}-pvpb .formation--solo .pSlot .pfp{width:52px!important;height:52px!important;}
+
+/* Adventurer's Guild: a quest is its title, objective and reward; tap for the story. Shop and ranks: short rows. */
+body.${P}-adv .quests-header{gap:4px!important;margin:0 0 6px!important;}
+body.${P}-adv .quests-header-text{width:100%!important;max-width:none!important;}
+body.${P}-adv :is(.quest-row,.adv-shop-row){padding:7px 10px!important;gap:3px!important;}
+body.${P}-adv .${P}-card{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+body.${P}-adv .quest-main-title{font-size:13px!important;margin:0!important;line-height:1.35;}
+body.${P}-adv .quest-main-title::before{content:"▸";display:inline-block;width:14px;font-size:11px;opacity:.6;}
+body.${P}-adv .${P}-open .quest-main-title::before{content:"▾";}
+body.${P}-adv .${P}-card:not(.${P}-open) :is(.quest-main-desc,.quest-tags,.adv-shop-item-desc,.adv-shop-tags){display:none!important;}
+body.${P}-adv .quest-main-desc{margin:2px 0 4px!important;}
+body.${P}-adv .quest-requirements{border:0!important;background:none!important;padding:0!important;margin:0!important;gap:6px!important;}
+body.${P}-adv .quest-req-label{display:none!important;}
+body.${P}-adv .quest-req-text{font-size:12px!important;line-height:1.35!important;}
+body.${P}-adv .quest-side{display:flex!important;align-items:center;justify-content:space-between;gap:8px!important;text-align:left!important;}
+body.${P}-adv .quest-reward-label{display:none!important;}
+body.${P}-adv .quest-reward{font-size:12px!important;margin:0!important;}
+body.${P}-adv .quest-cooldown-box{display:flex!important;align-items:center;gap:6px;width:auto!important;padding:2px 8px!important;margin:0!important;flex:none;}
+body.${P}-adv .quest-cooldown-label{font-size:0!important;margin:0!important;}
+body.${P}-adv .quest-cooldown-label::before{content:"⏳";font-size:11px;}
+body.${P}-adv .quest-cooldown-timer{font-size:12px!important;line-height:1.4!important;margin:0!important;}
+body.${P}-adv .quest-side button{min-height:32px!important;padding:4px 12px!important;margin:0!important;flex:none;}
+body.${P}-adv .adv-shop-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;}
+body.${P}-adv .adv-shop-stats{margin:2px 0 0!important;}
+body.${P}-adv .adv-shop-side{text-align:right!important;}
+body.${P}-adv :is(.adv-shop-price,.adv-shop-limit){font-size:11px!important;margin:0 0 2px!important;}
+body.${P}-adv .rank-row{display:grid!important;grid-template-columns:72px minmax(0,1fr)!important;gap:8px!important;padding:5px 10px!important;align-items:center;}
+body.${P}-adv .rank-desc{font-size:11px!important;line-height:1.35!important;margin:0!important;}
+body.${P}-adv .leaderboard-table :is(th,td){padding:4px 6px!important;}
+
+/* Battle Pass: short header, smaller reward tiles. */
+body.${P}-bp .bp-hero{min-height:0!important;height:auto!important;padding:0!important;margin:0 0 8px!important;}
+body.${P}-bp .bp-hero__content{position:relative!important;inset:auto!important;transform:none!important;padding:8px 12px!important;}
+body.${P}-bp h1{font-size:18px!important;margin:0!important;}
+body.${P}-bp .bp-hero p{font-size:12px!important;margin:2px 0 6px!important;}
+body.${P}-bp .hero-row{gap:6px!important;margin:0!important;}
+body.${P}-bp .btn-ghost{padding:5px 10px!important;font-size:12px!important;}
+body.${P}-bp .wrap{padding:8px 10px!important;}
+body.${P}-bp .wrap > .card{padding:10px 12px!important;margin:0 0 8px!important;}
+body.${P}-bp .title{font-size:17px!important;}
+body.${P}-bp .bp-scroll{gap:6px!important;}
+body.${P}-bp .level-card{padding:6px!important;min-width:84px!important;width:84px!important;box-sizing:border-box!important;}
+body.${P}-bp .level-card .lvl-top{gap:3px!important;margin:0 0 4px!important;}
+body.${P}-bp .level-card .lvl-badge{font-size:9px!important;padding:1px 4px!important;}
+body.${P}-bp .level-card :is(.item-tile,.item-tile img){width:52px!important;height:52px!important;min-width:0!important;margin:0 auto!important;}
+body.${P}-bp .level-card .item-qty{font-size:10px!important;padding:1px 4px!important;}
+body.${P}-bp .level-card .scroll-arrow[disabled]{display:none!important;}
+body.${P}-bp .level-card .claim-area{margin-top:4px!important;}
+body.${P}-bp .claimed-tag{font-size:10px!important;padding:2px 4px!important;}
+
+/* These pages leave 0 on the left and 20px on the right (like Collections and Achievements). */
+body:is(.${P}-shop,.${P}-week,.${P}-prof,.${P}-patch){padding-left:8px!important;padding-right:8px!important;}
+
+/* Guide: section titles like everywhere else. */
+body.${P}-guide .wrap{padding:4px 8px!important;}
+body.${P}-guide .panel .title{font-size:17px!important;line-height:1.3!important;margin:0!important;}
+body.${P}-guide .panel h2{font-size:17px!important;line-height:1.3!important;margin:0 0 4px!important;}
+body.${P}-guide .panel h3{font-size:14px!important;margin:8px 0 2px!important;}
+body.${P}-guide .panel :is(p,li,.note,.tip,.callout){font-size:13px!important;line-height:1.45!important;}
+body.${P}-guide .panel > .muted{font-size:12px;line-height:1.4;margin:4px 0 6px;}
+body.${P}-guide .toc{gap:6px!important;margin:6px 0 0!important;}
+body.${P}-guide .toc a{padding:5px 10px!important;font-size:12px!important;}
+
+/* Weekly leaderboard: the Damage column fits on the screen (it was cut off), about 20 players per screen. */
+body.${P}-week .topbar{margin:4px 0!important;font-size:12px;}
+body.${P}-week .panel > .sub{font-size:12px!important;line-height:1.35!important;margin:0 0 6px!important;}
+body.${P}-week #quick-rank-display{padding:8px 10px!important;margin:6px 0!important;}
+body.${P}-week table.table{table-layout:fixed!important;width:100%!important;min-width:0!important;font-size:12px!important;}
+body.${P}-week table.table :is(th,td){padding:3px 6px!important;}
+body.${P}-week table.table th.rank{width:38px!important;}
+body.${P}-week table.table th.right{width:128px!important;}
+body.${P}-week table.table td.right{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px!important;}
+body.${P}-week table.table td .btn{display:inline-block!important;max-width:100%;box-sizing:border-box;padding:5px 8px!important;font-size:12px!important;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;}
+
+/* Player profile */
+body.${P}-prof .player-profile-head{gap:12px!important;align-items:flex-start!important;}
+body.${P}-prof .player-profile-head .avatar{width:64px!important;height:64px!important;flex:none!important;}
+body.${P}-prof .player-profile-head .avatar img{width:100%!important;height:100%!important;}
+body.${P}-prof .player-profile-head h1{margin:0!important;}
+body.${P}-prof .player-profile-head .muted{font-size:12px;}
+body.${P}-prof :is(.profile-guild,.profile-stats){margin-top:4px!important;gap:4px!important;}
+body.${P}-prof .profile-pill{padding:3px 8px!important;font-size:11px!important;}
+body.${P}-prof .sec-title{font-size:16px!important;}
+body.${P}-prof .${P}-sec-head > .toggle{display:none!important;}
+body.${P}-prof .titles-grid .muted{font-size:12px;grid-column:1/-1;}
+body.${P}-prof .panel.section > .grid{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;}
+body.${P}-prof .grid > .card{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;align-items:center!important;gap:10px!important;padding:5px 8px!important;min-height:0!important;}
+body.${P}-prof .grid > .card :is(.thumb,.thumb img){width:40px!important;height:40px!important;min-width:0!important;}
+body.${P}-prof .grid > .card .row{gap:2px 8px!important;margin:0!important;}
+body.${P}-prof .grid > .card .name{font-size:13px!important;line-height:1.25;}
+body.${P}-prof .grid > .card :is(.stat,.rarity-pill,.rarity){font-size:11px!important;padding:1px 6px!important;}
+body.${P}-prof .grid > .card .desc{font-size:11px!important;line-height:1.35!important;margin:1px 0 0!important;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;}
+
+/* Guild Directory */
+body.${P}-gdir .guild-directory{padding:8px 10px!important;}
+body.${P}-gdir .gd-hero{padding:0 0 8px!important;margin:0 0 8px!important;gap:6px!important;}
+body.${P}-gdir .gd-hero .gd-kicker,body.${P}-gdir .gd-hero > .gd-button{display:none!important;}
+body.${P}-gdir .gd-hero p{font-size:12px!important;line-height:1.35!important;margin:0!important;}
+body.${P}-gdir .gd-membership{display:flex!important;flex-direction:row!important;align-items:center!important;padding:8px 12px!important;margin:0 0 8px!important;gap:10px!important;}
+body.${P}-gdir .gd-membership > div{flex:1;min-width:0;}
+body.${P}-gdir .gd-membership p{display:none!important;}
+body.${P}-gdir .gd-membership strong{font-size:14px!important;margin:0!important;}
+body.${P}-gdir .gd-button{min-height:36px!important;padding:5px 12px!important;}
+body.${P}-gdir .gd-toolbar{padding:0!important;margin:0 0 8px!important;gap:6px!important;}
+body.${P}-gdir .gd-toolbar label{display:none!important;}
+body.${P}-gdir .gd-toolbar :is(input,select){min-height:38px!important;height:38px!important;padding:4px 10px!important;margin:0!important;}
+body.${P}-gdir .gd-results{margin:0 0 6px!important;padding:0!important;}
+body.${P}-gdir .gd-results p{margin:0!important;}
+body.${P}-gdir .gd-grid{gap:6px!important;}
+body.${P}-gdir .gd-card{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:0 10px!important;padding:8px 10px!important;min-height:0!important;}
+body.${P}-gdir .gd-card-head{display:contents!important;}
+body.${P}-gdir .gd-emblem{grid-column:1;grid-row:1/span 2;width:40px!important;height:40px!important;margin:0!important;}
+body.${P}-gdir .gd-badge{white-space:nowrap;width:max-content!important;max-width:none!important;grid-column:3;grid-row:1;justify-self:end;margin:0!important;padding:1px 7px!important;font-size:9px!important;}
+body.${P}-gdir .gd-tag{grid-column:2;grid-row:1;margin:0!important;font-size:10px!important;}
+body.${P}-gdir .gd-card h2{grid-column:2;grid-row:2;margin:0!important;font-size:15px!important;line-height:1.25!important;min-width:0;}
+body.${P}-gdir .gd-card h2 a{font-size:15px!important;}
+body.${P}-gdir .gd-card-description{grid-column:1/-1;grid-row:3;margin:4px 0 0!important;font-size:12px!important;line-height:1.35!important;min-height:0!important;height:auto!important;
+  -webkit-line-clamp:2!important;}
+body.${P}-gdir .gd-capacity{grid-column:1/-1;grid-row:4;margin:4px 0 0!important;padding:0!important;display:flex!important;align-items:center;gap:10px;font-size:11px;}
+body.${P}-gdir .gd-capacity > span{white-space:nowrap;}
+body.${P}-gdir .gd-capacity > div{flex:1;margin:0!important;}
+body.${P}-gdir .gd-card-link{grid-column:3;grid-row:2;width:auto!important;min-height:30px!important;margin:2px 0 0!important;padding:3px 10px!important;font-size:0!important;}
+body.${P}-gdir .gd-card-link::after{content:"View";font-size:12px;}
+
+/* Game Updates: one short row per note instead of a four-column table that ran off the screen. */
+body.${P}-patch .panel > .muted{font-size:12px;line-height:1.35;margin:0 0 6px;}
+body.${P}-patch .panel table,body.${P}-patch .panel tbody{display:block!important;width:100%!important;min-width:0!important;}
+body.${P}-patch .panel thead{display:none!important;}
+body.${P}-patch .panel tr{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 8px;padding:7px 0;border-bottom:1px solid #2B2D44;}
+body.${P}-patch .panel td{display:block;width:auto!important;padding:0!important;border:0!important;min-width:0;font-size:12px!important;line-height:1.35;}
+body.${P}-patch .panel td.date{grid-column:1/-1;grid-row:1;font-size:10px!important;opacity:.7;}
+body.${P}-patch .panel td:nth-child(2){grid-column:1;grid-row:2;overflow-wrap:anywhere;}
+body.${P}-patch .panel td:nth-child(2) > div:first-child{font-size:13px;}
+body.${P}-patch .panel .cat{font-size:10px!important;padding:1px 6px!important;}
+body.${P}-patch .panel .viewBtn{min-height:32px;padding:4px 10px!important;font-size:12px!important;}
+
+/* Home: page title and "Active players today" on one line each. */
+body.${P}-dash .container > h1{font-size:22px!important;margin:6px 0!important;}
+body.${P}-dash .active-players-today{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;
+  padding:6px 12px!important;margin:0 0 8px!important;min-height:0!important;}
+body.${P}-dash .active-players-today-note{display:none!important;}
+body.${P}-dash .active-players-today-label{font-size:12px!important;}
+body.${P}-dash .active-players-today-count{font-size:18px!important;line-height:1.3!important;}
+
+/* Wave pages: one row per auto-summon timer. */
+${B} .auto-summon-card{display:flex!important;align-items:center;gap:8px!important;width:100%!important;max-width:none!important;min-width:0!important;
+  padding:5px 8px!important;margin:0!important;box-sizing:border-box!important;border-radius:10px!important;}
+${B} .auto-summon-head{flex:1 1 0;min-width:0;gap:8px!important;margin:0!important;}
+${B} .auto-summon-img{width:34px!important;height:34px!important;border-radius:8px!important;flex:none;}
+${B} .auto-summon-meta{min-width:0;}
+${B} .auto-summon-name{font-size:13px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+${B} .auto-summon-sub{font-size:11px!important;margin:0!important;}
+${B} .auto-summon-card > .auto-summon-status{flex:0 1 auto;max-width:108px;width:auto!important;margin:0!important;padding:3px 8px!important;font-size:10px!important;line-height:1.25!important;}
+${B} .batch-loot-card > div:has(> .auto-summon-card){gap:4px!important;}
+
+/* ---------- event 15, relics, forges, Black Merchant, Weekly Treasury, guild tables, world map (0.4.23) ---------- */
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr,.${P}-relic,.${P}-gmem,.${P}-gtre,.${P}-gled,.${P}-map){padding-left:8px!important;padding-right:8px!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .container,body:is(.${P}-gmem,.${P}-gtre,.${P}-gled,.${P}-map) .wrap,body.${P}-relic .relic-shell{padding:4px 0!important;width:auto!important;max-width:none!important;}
+
+/* Black Merchant, Legendary Forge, Decraft: short banner, title and gold on one line, one row per item. */
+body:is(.${P}-bmer,.${P}-forge,.${P}-gtre) img.banner{display:block!important;width:100%!important;height:64px!important;max-height:64px!important;min-height:0!important;object-fit:cover!important;}
+body.${P}-bmer .storePanel > img.banner{height:44px!important;margin:6px 0!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .topbar{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:6px 0!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .topbar .title{font-size:22px!important;line-height:1.2!important;margin:0!important;}
+body:is(.${P}-bmer,.${P}-forge) .topbar-ctl{width:auto!important;flex:none!important;}
+body.${P}-bmer .storeHead{gap:6px!important;margin:0!important;}
+body.${P}-bmer .storeDesc{font-size:12px!important;line-height:1.4!important;margin:2px 0 0!important;}
+body.${P}-bmer .currencyBox{padding:4px 10px!important;margin:0!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .grid{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;margin:6px 0 0!important;}
+body:is(.${P}-bmer,.${P}-forge) .cardWrap{display:block!important;margin:0!important;min-height:0!important;}
+body.${P}-bmer .cardWrap > .card{margin:0!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:center!important;gap:4px 8px!important;height:auto!important;min-height:0!important;padding:6px 8px!important;}
+body.${P}-bmer .card > .row{flex:1 1 0!important;min-width:0!important;gap:10px!important;align-items:center!important;margin:0!important;}
+body.${P}-bmer .card > .row > div{min-width:0;font-size:12px;line-height:1.35;}
+body.${P}-bmer .card .img{width:44px!important;height:44px!important;flex:none!important;}
+body.${P}-bmer .card > .row > div > *{margin:0!important;}
+body.${P}-bmer .card > .actions{flex:none!important;width:auto!important;margin:0!important;padding:0!important;gap:6px!important;flex-wrap:nowrap!important;}
+body.${P}-bmer .card .qty{width:46px!important;min-width:0!important;height:34px!important;padding:2px 6px!important;box-sizing:border-box!important;}
+body.${P}-bmer .card .buy{width:58px!important;min-width:0!important;height:34px!important;padding:2px!important;}
+body.${P}-bmer .card > .hint{flex:1 1 100%;margin:0!important;}
+
+body.${P}-decr .note{font-size:12px!important;line-height:1.4!important;margin:0 0 6px!important;}
+body.${P}-decr .grid > .card{display:grid!important;grid-template-columns:48px minmax(0,1fr) auto!important;align-items:center!important;gap:0 10px!important;padding:6px 8px!important;min-height:0!important;text-align:left!important;}
+body.${P}-decr .card > *{grid-column:1/-1;margin:0!important;text-align:left!important;font-size:11px;}
+body.${P}-decr .card > .img{grid-column:1;grid-row:1/span 3;width:48px!important;height:48px!important;}
+body.${P}-decr .card > .name{grid-column:2;grid-row:1;font-size:14px!important;line-height:1.3;text-align:left!important;}
+body.${P}-decr .card.legendary > .name{color:#ffd45e;}
+body.${P}-decr .card > .legendary-badge{display:none!important;}
+body.${P}-decr .card > :is(.meta,.qty){grid-column:2;font-size:11px!important;line-height:1.35!important;text-align:left!important;}
+body.${P}-decr .card > .actions{grid-column:3;grid-row:1/span 3;width:auto!important;display:flex!important;gap:6px!important;padding:0!important;}
+body.${P}-decr .card .select{width:56px!important;flex:none!important;height:34px!important;padding:2px 4px!important;}
+body.${P}-decr .card .decraft-btn{width:auto!important;flex:none!important;height:34px!important;padding:2px 12px!important;}
+
+body.${P}-forge .cardWrap > .badge{display:none!important;}
+body.${P}-forge .cardWrap > .card{display:grid!important;grid-template-columns:48px minmax(0,1fr) auto!important;align-items:center!important;align-content:start!important;gap:2px 10px!important;padding:8px 10px!important;width:auto!important;height:auto!important;min-height:0!important;text-align:left!important;}
+body.${P}-forge .card > *{grid-column:2/-1;margin:0!important;min-width:0;min-height:0!important;}
+body.${P}-forge .card > .img{grid-column:1!important;grid-row:1/span 3;width:48px!important;height:48px!important;align-self:start;}
+body.${P}-forge .card > .name{font-size:14px!important;line-height:1.3!important;text-align:left!important;}
+body.${P}-forge .card.legendaryGlow > .name{color:#ffd45e;}
+body.${P}-forge .card.mythicalGlow > .name{color:#8fc0ff;}
+body.${P}-forge .card > :is(.stats,.power,.hint,.muted){font-size:11px!important;line-height:1.4!important;text-align:left!important;}
+body.${P}-forge .card > :is(.next,.matRow){grid-column:1/-1!important;}
+body.${P}-forge .card > .next{display:flex!important;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:4px 8px!important;margin:4px 0 0!important;}
+body.${P}-forge .card .nextTitle{margin:0!important;font-size:11px!important;}
+body.${P}-forge .card .nextStats{margin:0!important;gap:4px!important;flex-wrap:wrap;}
+body.${P}-forge .card .delta{padding:1px 6px!important;font-size:11px!important;}
+body.${P}-forge .card > .matRow{display:flex!important;justify-content:flex-start!important;gap:4px 10px!important;margin:4px 0 0!important;}
+body.${P}-forge .card .mat{display:flex!important;flex-direction:row!important;align-items:center;gap:4px!important;width:auto!important;}
+body.${P}-forge .card .mat img{width:28px!important;height:28px!important;}
+body.${P}-forge .card .mat .qty{margin:0!important;font-size:11px!important;}
+body.${P}-forge .card > .gold{grid-column:1/span 2!important;font-size:12px!important;text-align:left!important;}
+body.${P}-forge .card > .actions{grid-column:3!important;width:auto!important;padding:0!important;}
+body.${P}-forge .card > .actions:not(.gold + .actions){grid-column:1/-1!important;}
+body.${P}-forge .card .upgrade{width:auto!important;min-height:34px!important;padding:4px 14px!important;}
+
+/* Relics */
+body.${P}-relic .relic-hero{padding:10px 12px!important;margin:0 0 8px!important;min-height:0!important;}
+body.${P}-relic .relic-hero-top{margin:0!important;min-height:0!important;}
+body.${P}-relic .relic-hero .relic-kicker{display:none!important;}
+body.${P}-relic .relic-hero p{font-size:12px!important;line-height:1.4!important;margin:0!important;}
+body.${P}-relic .relic-summary{padding:8px 12px!important;margin:0 0 8px!important;}
+body.${P}-relic .summary-head{margin:0!important;}
+body.${P}-relic .summary-head strong{font-size:13px!important;}
+body.${P}-relic .summary-grid{margin:4px 0!important;gap:4px!important;}
+body.${P}-relic .summary-empty{padding:0!important;font-size:12px!important;}
+body.${P}-relic .summary-foot{margin:0!important;}
+body.${P}-relic .collection-row{margin:0 0 8px!important;}
+body.${P}-relic .collection-spine{padding:8px 12px!important;gap:4px!important;}
+body.${P}-relic .collection-spine > div:first-child > span{display:none!important;}
+body.${P}-relic .collection-spine h2{font-size:17px!important;line-height:1.25!important;margin:0!important;}
+body.${P}-relic .collection-side{gap:10px!important;margin:0!important;}
+body.${P}-relic .collection-progress strong{font-size:12px!important;}
+body.${P}-relic .collection-progress .progress-track{height:4px!important;margin:2px 0!important;}
+body.${P}-relic .collection-progress small{font-size:11px!important;}
+body.${P}-relic .collection-toggle{min-height:34px!important;padding:4px 14px!important;}
+body.${P}-relic .relic-row{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;padding:4px 8px 8px!important;}
+body.${P}-relic .relic-row[hidden]{display:none!important;}
+body.${P}-relic .relic-card{grid-template-columns:40px minmax(0,1fr)!important;align-items:center!important;gap:0 10px!important;padding:5px 8px!important;min-height:0!important;}
+body.${P}-relic .relic-art{width:40px!important;height:40px!important;min-height:0!important;}
+body.${P}-relic .relic-art img{width:36px!important;height:36px!important;max-height:none!important;object-fit:contain!important;}
+body.${P}-relic .relic-info{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;}
+body.${P}-relic .relic-info > *{margin:0!important;}
+body.${P}-relic .relic-info h3{grid-column:1;grid-row:1;font-size:13px!important;line-height:1.3!important;}
+body.${P}-relic .relic-tier{grid-column:2;grid-row:1;font-size:9px!important;}
+body.${P}-relic .relic-lines{grid-column:1;grid-row:2;display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:0 8px!important;}
+body.${P}-relic .relic-lines span{font-size:11px!important;}
+body.${P}-relic .relic-meta{grid-column:2;grid-row:2;justify-self:end;}
+body.${P}-relic .relic-meta span{padding:0 6px!important;font-size:9px!important;}
+
+/* Weekly Treasury (weekly_deals.php; the page has no top bar) */
+body.${P}-deal .shell{padding:8px!important;width:auto!important;}
+body.${P}-deal .topbar{margin:0 0 6px!important;}
+body.${P}-deal .topbar .back{min-height:36px!important;padding:4px 12px!important;font-size:13px!important;}
+body.${P}-deal .hero{padding:10px 12px!important;margin:0 0 8px!important;min-height:0!important;}
+body.${P}-deal :is(.hero,.section-head) .eyebrow{display:none!important;}
+body.${P}-deal .hero h1{font-size:22px!important;line-height:1.2!important;margin:0!important;}
+body.${P}-deal .hero-copy{font-size:12px!important;line-height:1.4!important;margin:4px 0 6px!important;}
+body.${P}-deal .hero-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;margin:0!important;}
+body.${P}-deal .hero-stat{padding:5px 10px!important;min-height:0!important;}
+body.${P}-deal .hero-stat span{font-size:10px!important;}
+body.${P}-deal .hero-stat strong{font-size:14px!important;margin:0!important;}
+body.${P}-deal .section-head{flex-direction:row!important;align-items:baseline!important;justify-content:space-between!important;margin:8px 0 6px!important;gap:8px!important;}
+body.${P}-deal .section-head h2{font-size:17px!important;margin:0!important;}
+body.${P}-deal .section-head p{font-size:11px!important;margin:0!important;}
+body.${P}-deal .deal-grid{gap:6px!important;}
+body.${P}-deal .deal-card{display:grid!important;grid-template-columns:56px minmax(0,1fr) auto!important;align-items:start;align-content:start;gap:2px 10px!important;padding:8px 10px!important;min-height:0!important;width:auto!important;}
+body.${P}-deal .deal-content{display:contents!important;}
+body.${P}-deal .deal-card :is(.deal-meta,.deal-title,.deal-description,.reward-list,.options,.deal-footer){margin:0!important;}
+body.${P}-deal .deal-art{grid-column:1;grid-row:1/span 2;width:56px!important;height:56px!important;min-height:0!important;aspect-ratio:auto!important;border-radius:8px;overflow:hidden;}
+body.${P}-deal .deal-art::after,body.${P}-deal .deal-art::before{display:none!important;}
+body.${P}-deal .deal-art img{min-height:0!important;position:static!important;display:block;width:100%!important;height:100%!important;object-fit:cover!important;}
+body.${P}-deal .deal-title{grid-column:2;grid-row:1;font-size:15px!important;line-height:1.3!important;min-height:0!important;}
+body.${P}-deal .deal-meta{grid-column:3;grid-row:1/span 2;flex-direction:column!important;align-items:flex-end!important;gap:3px!important;}
+body.${P}-deal .deal-meta .pill{padding:1px 7px!important;font-size:9px!important;min-height:0!important;}
+body.${P}-deal .deal-description{grid-column:2;grid-row:2;font-size:11px!important;line-height:1.35!important;min-height:0!important;}
+body.${P}-deal .deal-content > :is(.reward-list,.options,.deal-footer){grid-column:1/-1;}
+body.${P}-deal .deal-card .reward-list{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:4px!important;}
+body.${P}-deal .deal-card .reward-chip{flex:none!important;width:auto!important;padding:2px 8px 2px 3px!important;gap:5px!important;font-size:11px!important;min-height:0!important;}
+body.${P}-deal .options{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;max-height:none!important;}
+body.${P}-deal .option-inner{height:100%;box-sizing:border-box;padding:6px 8px!important;}
+body.${P}-deal .option-name{font-size:12px!important;line-height:1.3!important;margin:0 0 3px!important;}
+body.${P}-deal .option .reward-chip{border:0!important;background:none!important;padding:0!important;}
+body.${P}-deal .deal-footer{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:4px 0 0!important;border:0!important;}
+body.${P}-deal .deal-footer .price > span{display:none!important;}
+body.${P}-deal .deal-footer .price strong{font-size:15px!important;}
+body.${P}-deal .deal-footer .buy{min-height:36px!important;padding:4px 16px!important;font-size:13px!important;}
+
+/* Guild Members: the eight columns lay on top of each other. Two lines per member; a tap adds the joined date. */
+body.${P}-gmem .hdr{gap:4px 10px!important;}
+body.${P}-gmem .hdr > img{width:36px!important;height:36px!important;}
+body.${P}-gmem .hdr .title{flex:1 1 0;min-width:0;font-size:17px!important;}
+body.${P}-gmem .hdr > .muted{flex:1 1 100%;font-size:12px;}
+body.${P}-gmem :is(table,tbody){display:block!important;width:100%!important;min-width:0!important;}
+body.${P}-gmem thead{display:none!important;}
+body.${P}-gmem tbody tr{display:flex!important;flex-wrap:wrap;align-items:center;gap:0 10px;padding:5px 0;border-bottom:1px solid #2a2c40;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+body.${P}-gmem tbody td{display:block;width:auto!important;padding:0!important;border:0!important;font-size:11px!important;line-height:1.5;white-space:nowrap;}
+body.${P}-gmem tbody td:nth-child(1){flex:1 1 75%;min-width:0;font-size:13px!important;}
+body.${P}-gmem tbody td:nth-child(1) > div{min-width:0;}
+body.${P}-gmem tbody td:nth-child(1) a{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-gmem tbody .avatar{width:26px!important;height:26px!important;flex:none;}
+body.${P}-gmem tbody .role{padding:1px 7px!important;font-size:10px!important;}
+body.${P}-gmem tbody td:nth-child(6){order:1;margin-left:34px;}
+body.${P}-gmem tbody td:nth-child(7){order:2;}
+body.${P}-gmem tbody td:nth-child(8){order:3;}
+body.${P}-gmem tbody td:nth-child(4){order:4;}
+body.${P}-gmem tbody td:nth-child(5){order:5;margin-left:auto;}
+body.${P}-gmem tbody td:nth-child(3){order:6;flex:1 1 100%;padding-left:34px!important;}
+body.${P}-gmem tbody td:nth-child(n+9){order:7;}
+body.${P}-gmem tbody tr:not(.${P}-open) td:nth-child(3){display:none;}
+@media (max-width:360px){body.${P}-gmem tbody tr{column-gap:6px;}body.${P}-gmem tbody td:nth-child(n+3){font-size:10px!important;}body.${P}-gmem tbody td:nth-child(6){margin-left:0;}}
+body.${P}-gmem tbody td:nth-child(6)::before{content:"Lv ";color:#9aa0be;}
+body.${P}-gmem tbody td:nth-child(8)::before{content:"PvP ";color:#9aa0be;}
+body.${P}-gmem tbody td:nth-child(4)::before{content:"Contrib. ";color:#9aa0be;}
+body.${P}-gmem tbody td:nth-child(3)::before{content:"Joined ";}
+
+/* Treasury and its ledger: who, resource and amount on one line; kind, note and time under it. */
+body.${P}-gled .panel > h2{font-size:22px!important;line-height:1.2!important;}
+body.${P}-gled .filters{gap:6px!important;margin:0 0 6px!important;}
+body:is(.${P}-gtre,.${P}-gled) table:has(th:nth-child(6)),body:is(.${P}-gtre,.${P}-gled) table:has(th:nth-child(6)) tbody{display:block!important;width:100%!important;min-width:0!important;}
+body:is(.${P}-gtre,.${P}-gled) table:has(th:nth-child(6)) thead{display:none!important;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)){display:grid!important;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:baseline;gap:0 8px;padding:5px 0;border-bottom:1px solid #2a2c40;}
+body:is(.${P}-gtre,.${P}-gled) tr > td:nth-last-child(6):first-child{grid-column:3/-1;grid-row:2;justify-self:end;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)) > td{display:block;width:auto!important;padding:0!important;border:0!important;font-size:11px!important;line-height:1.45;color:#9aa0be;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)) > td:nth-child(2){grid-column:1/span 2;grid-row:1;min-width:0;font-size:13px!important;color:#EDEFF6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)) > td:nth-child(3){grid-column:1;grid-row:2;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)) > td:nth-child(4){grid-column:3;grid-row:1;text-transform:capitalize;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)) > td:nth-child(5){grid-column:4;grid-row:1;font-size:13px!important;font-variant-numeric:tabular-nums;color:#EDEFF6;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)) > td.pos{color:#7ee09a;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)) > td.neg{color:#ff8f8f;}
+body:is(.${P}-gtre,.${P}-gled) tr:has(> td:nth-child(6)) > td:nth-child(6){grid-column:2;grid-row:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+body.${P}-gled .pagi{flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;gap:4px!important;margin:8px 0 0!important;scrollbar-width:none;}
+body.${P}-gled .pagi > *{flex:none!important;padding:6px 10px!important;font-size:12px!important;}
+body.${P}-gtre .emblem{width:44px!important;height:44px!important;}
+body.${P}-gtre .panel .row .row > div > div:first-child{font-size:17px!important;}
+body.${P}-gtre .panel > .row{margin-top:6px!important;gap:6px!important;}
+body.${P}-gtre .panel .muted{font-size:12px;}
+body.${P}-gtre .panel > h3{font-size:16px!important;margin:0 0 6px!important;}
+body.${P}-gtre .wrap > .grid{gap:0!important;}
+body.${P}-gtre table:not(:has(th:nth-child(3))) :is(th,td){padding:4px 8px!important;font-size:13px!important;}
+body.${P}-gtre .panel > .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;}
+body.${P}-gtre .panel > .grid > br{display:none!important;}
+body.${P}-gtre .panel input{width:100%!important;height:36px!important;padding:4px 10px!important;box-sizing:border-box!important;}
+body.${P}-gtre .qd{padding:6px 8px!important;font-size:12px!important;}
+
+/* Guild page: buildings as short rows. */
+body.${P}-gd-guild .panel table :is(th,td){padding:4px 8px!important;font-size:13px!important;}
+
+/* World map: smaller pins, so they no longer cover each other's names. */
+body.${P}-map .wrap > h2{font-size:22px!important;margin:4px 0!important;}
+body.${P}-map .intro{font-size:12px!important;line-height:1.4!important;margin:0 0 8px!important;}
+body.${P}-map .pin .icon{width:46px!important;height:46px!important;}
+body.${P}-map .pin{width:auto!important;}
+body.${P}-map .legend{font-size:12px!important;margin-top:6px!important;}
+
+/* ---------- winter event, "The Winter That Stole Midnight" (event_page.php?event=15) ---------- */
+/* Matched by its own sections (:has), so other events are left alone and content that arrives later is styled too. */
+body.${P}-evt:has(#content > #court) .hero{border-radius:12px 12px 0 0!important;}
+body.${P}-evt:has(#content > #court) main > header{padding:8px 4px!important;}
+body.${P}-evt:has(#content > #court) .hero .copy{padding:56px 14px 10px!important;}
+body.${P}-evt:has(#content > #court) .hero h1{font-size:24px!important;letter-spacing:0!important;margin:2px 0 4px!important;}
+body.${P}-evt:has(#content > #court) .hero .copy p{font-size:12px!important;line-height:1.4!important;margin:0!important;max-width:none!important;}
+body.${P}-evt:has(#content > #court) .over{font-size:9px!important;}
+body.${P}-evt:has(#content > #court) main > nav{padding:0 4px!important;gap:2px!important;justify-content:flex-start!important;scrollbar-width:none!important;}
+body.${P}-evt:has(#content > #court) main > nav :is(a,button){padding:11px 8px!important;font-size:14px!important;}
+body.${P}-evt:has(#content > #court) section{margin-top:8px!important;padding:10px 12px!important;scroll-margin-top:8px;}
+body.${P}-evt:has(#content > #court) section h2{font-size:19px!important;line-height:1.2!important;margin:2px 0 6px!important;}
+body.${P}-evt:has(#content > #court) section h3{font-size:15px!important;margin:4px 0!important;}
+body.${P}-evt:has(#content > #court) section p{font-size:12px!important;line-height:1.4!important;margin:2px 0 8px!important;}
+body.${P}-evt:has(#content > #court) .note{font-size:11px!important;margin:8px 0 0!important;}
+body.${P}-evt:has(#content > #court) #court{padding:0!important;}
+body.${P}-evt:has(#content > #court) #guardian{height:170px!important;aspect-ratio:auto!important;object-fit:cover!important;object-position:50% 35%;}
+body.${P}-evt:has(#content > #court) .build{padding:10px 12px!important;}
+body.${P}-evt:has(#content > #court) .wallet{padding:8px 0!important;}
+body.${P}-evt:has(#content > #court) .wallet img{width:28px!important;height:28px!important;}
+body.${P}-evt:has(#content > #court) .wallet b{font-size:17px!important;line-height:1.1!important;}
+body.${P}-evt:has(#content > #court) .buttons button{min-height:38px;padding:6px 8px!important;}
+body.${P}-evt:has(#content > #court) #scoreline{margin-top:6px!important;}
+/* Bosses: one row each. */
+body.${P}-evt:has(#content > #court) #foes{grid-template-columns:minmax(0,1fr)!important;}
+body.${P}-evt:has(#content > #court) .raid{flex-direction:row!important;align-items:center;border-radius:10px!important;}
+body.${P}-evt:has(#content > #court) .raid .foe{flex:1 1 0!important;min-width:0;min-height:0!important;aspect-ratio:auto!important;display:grid!important;grid-template-columns:48px minmax(0,1fr) auto;align-items:center!important;gap:0 10px;padding:5px 8px!important;}
+body.${P}-evt:has(#content > #court) .foe::before{display:none!important;}
+body.${P}-evt:has(#content > #court) .foe img{position:static!important;grid-column:1;grid-row:1/span 2;width:48px!important;height:48px!important;border-radius:8px;}
+body.${P}-evt:has(#content > #court) .foe b{grid-column:2;grid-row:1;font-size:15px!important;align-self:end;}
+body.${P}-evt:has(#content > #court) .foe small{grid-column:2;grid-row:2;align-self:start;}
+body.${P}-evt:has(#content > #court) .foe span{grid-column:3;grid-row:1/span 2;margin:0!important;padding:2px 6px!important;font-size:9px!important;}
+body.${P}-evt:has(#content > #court) .raid-clock{flex:none;width:92px;padding:4px 6px!important;font-size:11px!important;}
+/* Carousel: ten prizes in two rows of five, the wish buttons between them. */
+body.${P}-evt:has(#content > #court) #parcels{margin:6px 0!important;}
+body.${P}-evt:has(#content > #court) #parcels button{min-width:48px!important;padding:5px 2px!important;gap:2px!important;font-size:12px!important;}
+body.${P}-evt:has(#content > #court) #parcels .icon{width:32px!important;}
+body.${P}-evt:has(#content > #court) #wheel{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important;}
+body.${P}-evt:has(#content > #court) #wheel .hub{grid-area:2/1/3/6!important;padding:6px!important;}
+body.${P}-evt:has(#content > #court) #pityTrack{margin:4px auto 8px!important;}
+body.${P}-evt:has(#content > #court) .hub small{padding-top:4px!important;}
+body.${P}-evt:has(#content > #court) .prize{min-height:0!important;padding:5px 2px!important;gap:3px!important;align-content:start!important;}
+body.${P}-evt:has(#content > #court) .prize .icon{width:34px!important;height:34px!important;}
+body.${P}-evt:has(#content > #court) .prize b{font-size:10px!important;line-height:1.2!important;overflow-wrap:anywhere;}
+body.${P}-evt:has(#content > #court) .prize small{font-size:8px!important;padding:0!important;}
+/* Merchant and foundry: small portrait, the list without its own scroll box. */
+body.${P}-evt:has(#content > #court) .keeper{width:56px!important;margin:0 0 6px 10px!important;border-radius:10px!important;}
+body.${P}-evt:has(#content > #court) #stock{max-height:none!important;overflow:visible!important;padding-right:0!important;}
+body.${P}-evt:has(#content > #court) .offer{padding:4px 0!important;}
+body.${P}-evt:has(#content > #court) .offer .icon{width:34px!important;height:34px!important;}
+body.${P}-evt:has(#content > #court) .offer small{line-height:1.2;}
+/* Battle pass and packs. */
+body.${P}-evt:has(#content > #court) .pass-head{gap:2px 9px!important;}
+body.${P}-evt:has(#content > #court) #pass-claim{margin:0 0 6px!important;padding:7px!important;}
+body.${P}-evt:has(#content > #court) #pass-tracks{margin:6px 0!important;}
+body.${P}-evt:has(#content > #court) #pass-tracks button{padding:5px 3px!important;font-size:14px!important;}
+body.${P}-evt:has(#content > #court) :is(#covenant,#winter-store) small{font-size:11px!important;margin:1px 0 0!important;}
+body.${P}-evt:has(#content > #court) :is(#pass-back,#pass-forward){min-height:36px;padding:4px 14px!important;}
+body.${P}-evt:has(#content > #court) .pass-row > span{margin-top:4px!important;font-size:11px!important;}
+body.${P}-evt:has(#content > #court) .pass-row button{padding:3px 2px!important;gap:2px!important;}
+body.${P}-evt:has(#content > #court) .pass-row .icon{width:26px!important;height:26px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers{gap:6px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers article{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto!important;align-items:center;gap:0 10px!important;padding:6px 10px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers article > h3{grid-column:1;grid-row:1;margin:0!important;}
+body.${P}-evt:has(#content > #court) .pass-offers article > div{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:2px 12px;}
+body.${P}-evt:has(#content > #court) .pass-offers article span{margin:2px 0!important;font-size:12px!important;gap:5px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers .icon{width:26px!important;height:26px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers article > small{grid-column:2;grid-row:1;}
+body.${P}-evt:has(#content > #court) .pass-offers article > button{grid-column:1/-1;grid-row:3;margin:3px 0 0!important;padding:6px!important;min-height:34px;font-size:12px!important;}
+/* Daily login, standings, trophies. */
+body.${P}-evt:has(#content > #court) #days{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;}
+body.${P}-evt:has(#content > #court) #days button{min-height:0!important;padding:5px 2px!important;gap:2px!important;font-size:10px!important;line-height:1.2;align-content:start;}
+body.${P}-evt:has(#content > #court) #days span{font-size:12px!important;}
+body.${P}-evt:has(#content > #court) #days .icon{width:34px!important;height:34px!important;}
+body.${P}-evt:has(#content > #court) .standing{padding:4px 0!important;font-size:12px!important;}
+body.${P}-evt:has(#content > #court) .guild-medal{width:24px!important;height:24px!important;}
+body.${P}-evt:has(#content > #court) .reward-boards{margin-top:8px!important;gap:4px!important;}
+body.${P}-evt:has(#content > #court) .ec-ranking-board{padding:0!important;margin:0!important;}
+body.${P}-evt:has(#content > #court) .ranking-prizes summary{padding:8px 0!important;font-size:15px!important;}
+body.${P}-evt:has(#content > #court) .winter-podium img{width:56px!important;margin-bottom:2px!important;}
+/* Its popups (rules, stages, rewards). */
+body.${P}-evt dialog#popup:has(> #subject){padding:14px!important;}
+body.${P}-evt dialog#popup:has(> #subject) > h2{font-size:19px!important;margin:2px 36px 6px 0!important;}
+body.${P}-evt dialog#popup:has(> #subject) h3{font-size:15px!important;margin:8px 0 2px!important;}
+body.${P}-evt dialog#popup:has(> #subject) p{font-size:13px!important;line-height:1.45!important;margin:2px 0 6px!important;}
+
 /* ---------- Auto Farm, wave page at LV 400+ (0.4.6) ---------- */
 /* Folded: only the game's own header line (title, state badge) plus our progress text; tap it to open. The game's
    Hide button (its own cookie fold, which still leaves six progress bars) is hidden while folded. */
@@ -968,6 +1898,34 @@ body.${P}-gd-hall .grid{display:grid!important;grid-template-columns:repeat(2,mi
 #${P}-gd-locs > b{grid-column:1/-1;}
 body.${P}-gd-inst .mapframe{max-width:520px;margin:0 auto;}
 body.${P}-gd-guild .${P}-gd-open > .row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));}
+/* 0.4.21: the other pages in landscape. */
+body.${P}-cards .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-stats :is(.growth-grid,.breakdown-grid,.loadout-grid){grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
+body.${P}-stats .pool-card{justify-content:flex-start!important;}
+body.${P}-contest .tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
+body.${P}-oly .damon-shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+/* 0.4.22: item, shop and list pages in landscape: two per row. */
+body.${P}-items .slot-box{width:calc(50% - 3px)!important;}
+body.${P}-inv .slot-box:not(:has(.btn)){width:calc(25% - 5px)!important;}
+body.${P}-smith .recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-shop .panel > .grid,body.${P}-shop .packs-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-crys .equipment-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-crys :is(.crystal-grid,.inactive-grid){grid-template-columns:repeat(6,minmax(0,1fr))!important;}
+body.${P}-pvp :is(.shop-list,.ram-grid,.pattern-grid,.leaderboard-list,.member-list,.achievement-grid){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-pvp .rewardGrid{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
+body.${P}-prof .panel.section > .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-gdir .gd-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+/* 0.4.23 in landscape. */
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .grid,body.${P}-relic .relic-row,body.${P}-deal .deal-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;}
+body.${P}-deal .deal-card.is-choice{grid-column:1/-1;}
+body.${P}-deal .options{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
+body.${P}-gmem tbody{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;}
+body.${P}-evt:has(#content > #court) #court{grid-template-columns:40% 60%!important;}
+body.${P}-evt:has(#content > #court) #court .scene{align-self:start!important;}
+body.${P}-evt:has(#content > #court) #guardian{height:230px!important;}
+body.${P}-evt:has(#content > #court) :is(#foes,.pass-offers){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-evt:has(#content > #court) #days{grid-template-columns:repeat(7,minmax(0,1fr))!important;}
+body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 12px!important;}
 }
 `;
         (document.head || document.documentElement).appendChild(style);
@@ -2465,7 +3423,7 @@ body.${P}-gd-guild .${P}-gd-open > .row{display:grid!important;grid-template-col
     const TIDY_SKIP = ['.game-topbar', '#sideDrawer', '#gcw_container', '#qsDrawer', '#battleDrawer', '#qsModal',
         '#qsModalBackdrop', '#battleDrawerBackdrop', '#qsDrawerBackdrop', '.buffs-modal', '[role="dialog"]', 'dialog',
         'details', 'nav', '[id^="vmi-"]', `.${P}-more`, '#vws-settings', '#vws-loot-modal', '#waveQolPanel',
-        '#vwn02-root', '#ecViewport', 'script', 'style', 'noscript', 'template', 'svg', 'select', 'textarea',
+        '#vwn02-root', '#ecViewport', '[data-col-id]', '[data-ach-id]', '.slot-box', '.quest-row', '.adv-shop-row', '.gd-card', '.recipe-grid', 'script', 'style', 'noscript', 'template', 'svg', 'select', 'textarea',
         'pre', 'table'].join(',');
     const INLINE = new Set('A ABBR B BDI BDO BR CITE CODE DATA DFN EM FONT I KBD MARK Q S SAMP SMALL SPAN STRONG SUB SUP TIME U VAR WBR'.split(' '));
     const PROSE_BLOCK = new Set(['P', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'DL', 'DT', 'DD']);
@@ -2577,7 +3535,9 @@ body.${P}-gd-guild .${P}-gd-open > .row{display:grid!important;grid-template-col
         if (sec.classList.contains(`${P}-sec`) || sec.closest(`.${P}-wall`) || !sec.isConnected) return null;
         const head = sectionHead(sec);
         // A page title (H1) heads the whole page, not a section.
-        if (!head || head.tagName === 'H1') return null;
+        // Inventory sections already fold on a tap of the title (the game's own, remembered): two folds would fight (0.4.22).
+        if (!head || head.tagName === 'H1' || head.matches('[data-inv-collapse-init]')
+            || (PAGE === 'inventory' && head.matches('.section-title'))) return null;
         const vw = document.documentElement.clientWidth || window.innerWidth;
         const r = sec.getBoundingClientRect();
         if (r.width < vw * 0.8 || r.height < 200) return null;
@@ -2750,6 +3710,90 @@ body.${P}-gd-guild .${P}-gd-open > .row{display:grid!important;grid-template-col
     document.addEventListener('click', e => {
         if (!dash.on || !(e.target instanceof Element)) return;
         const card = e.target.closest('.ny-gems-shop .ny-pack-card');
+        if (!card || e.target.closest('a, button, input, select, textarea, label')) return;
+        card.classList.toggle(`${P}-open`);
+    });
+
+    // ------------------------------------------------- every other page (0.4.21)
+    // Layout only. body.vmi-pg on each page without a layout of its own gives it the same compact scale as the pages
+    // above; Collections, Achievements, Stats, the creative contest and the Olympus map have their own CSS on top.
+    // Collections / Achievements cards are only marked (never moved or reordered); a tap opens one.
+    const PAGE = (location.pathname.match(/\/(\w+)\.php$/i) || [])[1]?.toLowerCase() || '';
+    const PAGE_CLS = new Map(Object.entries({ collections: 'cards', achievements: 'cards', stats: 'stats', creative_contest: 'contest', olympus: 'oly',
+        // 0.4.22, from the owner's page captures
+        inventory: 'items inv', pets: 'items petp', blacksmith: 'smith', merchant: 'shop', power_crystals: 'crys', pvp: 'hub pvp', pvp_battle: 'pvpb',
+        adventurers_guild: 'hub adv', battle_pass: 'bp', weekly: 'week', player: 'prof', guild_join_create: 'gdir', patches: 'patch', guide: 'guide',
+        // 0.4.23
+        black_merchant: 'bmer', legendary_forge: 'forge', legendary_decraft: 'decr', relics: 'relic', weekly_deals: 'deal', guild_members: 'gmem',
+        guild_treasury: 'gtre', guild_treasury_log: 'gled', world_map: 'map', event_page: 'evt' })).get(PAGE) || '';
+    const pageClasses = () => PAGE_CLS.split(' ').map(c => `${P}-${c}`);
+    const pg = { on: false };
+
+    function markCards() {
+        for (const card of $$('.card[data-col-id], .card[data-ach-id]')) {
+            card.classList.add(`${P}-card`);
+            card.classList.toggle(`${P}-done`, /^claimed$/i.test(clean($('.btn', card)?.textContent)));
+            // "Min Damage: 50k" / "Min Dmg : 3M" from the description, shown beside the count.
+            const min = clean($(':scope > .desc', card)?.textContent).match(/\bmin\.?\s*(?:damage|dmg)\s*:\s*(\d[\d.,]*\s*[kmbt]?)\b/i);
+            const count = $(':scope > .row', card);
+            if (min && count) count.dataset.vmiMin = min[1].replace(/\s+/g, '').toUpperCase();
+        }
+    }
+
+    // Inventory and Pets: the name (from the item's own info button) and type / rarity become attributes the CSS shows;
+    // pet cards also get their button row and "Copies" line marked, because those have no class of their own.
+    function markItems() {
+        for (const box of $$('.container .slot-box')) {
+            const name = clean($('.info-btn[data-name]', box)?.dataset.name);
+            if (name && !$(`:scope > .${P}-iname`, box)) box.appendChild(el('div', `${P}-iname`, name));
+            const label = $(':scope > .label', box);
+            const pet = $(':scope > .pet-img-wrap', box);
+            const type = pet ? clean($('.pet-rarity-flare', pet)?.textContent)
+                : clean($(':scope > .equipment-type-badge', box)?.textContent);
+            if (label && type) label.dataset.vmiType = type;
+            if (!pet) continue;
+            box.classList.add(`${P}-card`, `${P}-pet`);
+            for (const d of $$('div', box)) {
+                if ($(':scope > .btn', d) && !d.matches('.levelup-row')) d.classList.add(`${P}-pet-acts`);
+                else if (!d.children[1] && /^copies\s*:/i.test(clean(d.textContent))) d.classList.add(`${P}-pet-copies`);
+            }
+        }
+    }
+
+    function enablePage() {
+        if (pg.on || !document.body || !(BAR() || PAGE_CLS) || DASH || GATES || GD) return;
+        pg.on = true;
+        if (BAR()) {
+            document.body.classList.add(`${P}-pg`);
+            const back = battleBackLink();
+            if (back && /^[^\p{L}]*back\b/iu.test(back.textContent)) {
+                const box = back.parentElement;
+                const alone = box !== document.body && box.children.length === 1 && clean(box.textContent) === clean(back.textContent);
+                (alone ? box : back).classList.add(`${P}-pg-back`);
+            }
+        }
+        if (PAGE_CLS) document.body.classList.add(...pageClasses());
+        if (PAGE_CLS === 'cards') markCards();
+        if (/^items/.test(PAGE_CLS)) markItems();
+        if (PAGE === 'guild_members') $$('.wrap table tbody > tr').forEach(n => n.classList.add(`${P}-card`));
+        if (PAGE === 'adventurers_guild') $$('.quest-row, .adv-shop-row').forEach(n => n.classList.add(`${P}-card`));
+    }
+
+    function disablePage() {
+        if (!pg.on) return;
+        pg.on = false;
+        document.body.classList.remove(`${P}-pg`);
+        if (PAGE_CLS) document.body.classList.remove(...pageClasses());
+        $$(`.${P}-pg-back`).forEach(n => n.classList.remove(`${P}-pg-back`));
+        $$(`.${P}-card`).forEach(n => n.classList.remove(`${P}-card`, `${P}-done`, `${P}-open`));
+        $$(`.${P}-iname`).forEach(n => n.remove());
+        for (const a of ['min', 'type']) $$(`[data-vmi-${a}]`).forEach(n => n.removeAttribute(`data-vmi-${a}`));
+        for (const c of ['pet', 'pet-acts', 'pet-copies']) $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
+    }
+
+    document.addEventListener('click', e => {
+        if (!pg.on || !(e.target instanceof Element)) return;
+        const card = e.target.closest(`.${P}-card`);
         if (!card || e.target.closest('a, button, input, select, textarea, label')) return;
         card.classList.toggle(`${P}-open`);
     });
@@ -3081,6 +4125,39 @@ ${X} .loot-award-card .loot-die{min-width:24px!important;height:24px!important;}
 ${X} .loot-award-card .loot-coin-symbol{width:32px!important;height:32px!important;}
 ${X} .loot-more-awards{margin:8px auto 0!important;min-height:34px;padding:4px 14px!important;font-size:13px!important;}
 
+/* 0.4.22: the other guild services (caravans, roost, feast). Their pictures were as wide as the phone. The banner picture
+   fills its short header again instead of sitting under the text as a square. */
+${X} .gv-hero .gv-art{width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important;}
+${X} .gv-hero > div{padding:0 4px!important;}
+${X} .gv-hero small{font-size:9px!important;}
+${X} .gv-service{display:block;}
+${X} .gv-convoy-heading{margin:0 0 6px!important;padding:0!important;}
+${X} .gv-convoy-heading h2,${X} .gv-section{font-size:17px!important;line-height:1.25!important;margin:6px 0 4px!important;}
+${X} .gv-convoy-heading p{font-size:12px!important;line-height:1.35!important;margin:2px 0!important;}
+${X} .gv-dragon-choice{padding:6px 10px!important;margin:6px 0!important;font-size:12px!important;}
+${X} :is(.gv-mount,.gv-dragon){display:grid!important;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:2px 10px!important;padding:8px 10px!important;}
+${X} :is(.gv-mount,.gv-dragon) > *{grid-column:1/-1;margin:0!important;}
+${X} :is(.gv-mount-art,.gv-dragon-art){grid-column:1!important;grid-row:1/span 3;width:64px!important;height:64px!important;max-height:none!important;border-radius:8px!important;object-fit:cover!important;}
+${X} .gv-mount > :is(h3,p,.gv-strip),${X} .gv-dragon > :is(h3,.gv-dragon-rank,progress){grid-column:2;}
+${X} :is(.gv-mount,.gv-dragon) > h3{font-size:15px!important;line-height:1.25!important;}
+${X} .gv-mount > .gv-strip{padding:0!important;border:0!important;background:none!important;font-size:11px!important;}
+${X} .gv-mount > p{font-size:12px!important;line-height:1.35!important;}
+${X} .gv-dragon > progress{width:100%!important;height:5px!important;}
+${X} :is(.gv-mount,.gv-dragon,.gv-card) > .gv-button{min-height:36px!important;padding:5px 12px!important;}
+${X} .gv-roost-nests,${X} .gv-pantry{gap:6px!important;margin:6px 0!important;}
+${X} .gv-nest,${X} .gv-pantry > article{padding:6px 4px!important;min-height:0!important;gap:2px!important;text-align:center;}
+${X} :is(.gv-nest-art,.gv-empty-nest,.gv-pantry-art){width:44px!important;height:44px!important;margin:0 auto!important;}
+${X} .gv-nest strong,${X} .gv-pantry strong{font-size:11px!important;line-height:1.2!important;}
+${X} .gv-ingredients{gap:4px!important;margin:4px 0!important;}
+${X} .gv-ingredient{display:grid!important;grid-template-columns:36px 86px minmax(0,1fr)!important;align-items:center;gap:8px!important;padding:4px 8px!important;}
+${X} .gv-ingredient > div{grid-column:1!important;grid-row:1!important;width:36px!important;height:36px!important;padding:0!important;}
+${X} .gv-ingredient > small{grid-column:2!important;grid-row:1!important;margin:0!important;}
+${X} .gv-ingredient > select{grid-column:3!important;grid-row:1!important;min-height:36px!important;margin:0!important;}
+${X} .gv-ingredient-art{width:36px!important;height:36px!important;}
+${X} .gv-equipment .gv-equipment-art{width:52px!important;height:52px!important;}
+${X} .gv-equipment .gv-level{font-size:16px!important;line-height:1.2!important;}
+${X} .warehouse-item > b{font-size:15px!important;line-height:1.2!important;}
+
 /* ---------- Dialog (loot, votes, powers, enemy details, journal, Stats & gear) ---------- */
 ${D}{width:calc(100% - 12px)!important;max-width:none!important;max-height:calc(100dvh - 12px)!important;overflow:auto!important;
   padding:10px!important;box-sizing:border-box!important;overscroll-behavior:contain;}
@@ -3227,6 +4304,7 @@ ${X} .map-dock .eyebrow{font-size:9px!important;}
     // Lodge popup on the map page: full screen while the Lodge frame is in it (the frame gets the whole phone).
     function xpHostCss() {
         const H = `html.${P}-xph dialog#destination.hunt-modal[open]`;
+        const S = `html.${P}-xph dialog#destination.sanctuary-modal`;
         return `
 ${H}{position:fixed!important;inset:0!important;width:100vw!important;max-width:none!important;height:100vh!important;height:100dvh!important;
   max-height:none!important;margin:0!important;padding:0!important;border-radius:0!important;box-sizing:border-box!important;
@@ -3241,6 +4319,83 @@ ${H} #panel-cards{flex:1 1 auto!important;min-height:0!important;display:flex!im
   overflow:hidden!important;max-height:none!important;}
 ${H} iframe.hunt-frame{flex:1 1 auto!important;display:block!important;width:100%!important;height:auto!important;
   min-height:0!important;max-height:none!important;margin:0!important;}
+/* 0.4.22: the Human Sanctuary popups on the event map (shop, forge, blood crafting, achievements, collections, contracts,
+   leaderboards, rewards, guilds, caravans, Command Hall): short header, small pictures, one compact row per card. */
+${S} .sc-hero{height:auto!important;min-height:0!important;}
+${S} .sc-hero-copy{position:relative!important;inset:auto!important;padding:10px 60px 8px 12px!important;margin:0!important;max-width:none!important;}
+${S} .sc-hero-copy small{display:none!important;}
+${S} .sc-hero-copy h3{font-size:19px!important;line-height:1.2!important;margin:0!important;}
+${S} .sc-hero-copy p{font-size:11px!important;line-height:1.35!important;margin:2px 0 0!important;}
+${S} > .close{width:34px!important;height:34px!important;top:6px!important;right:6px!important;font-size:18px!important;}
+${S} .sc-content{padding:6px 10px 12px!important;}
+${S} .sc-toolbar{min-height:0!important;height:auto!important;margin:0!important;justify-content:flex-start!important;padding:2px 0 6px!important;font-size:12px!important;gap:6px!important;}
+${S} .sc-toolbar svg{width:15px!important;height:15px!important;}
+${S} .sc-tabs{gap:4px!important;margin:0 0 8px!important;padding:0 0 8px!important;}
+${S} .sc-tabs button{min-height:36px!important;padding:4px 6px!important;gap:5px!important;}
+${S} .sc-tabs svg{width:15px!important;height:15px!important;flex:none;}
+${S} :is(.sc-risk,.sc-muted){font-size:11px!important;line-height:1.4!important;margin:4px 0 8px!important;padding:0!important;border:0!important;}
+${S} .sc-section-title{font-size:17px!important;margin:8px 0 2px!important;}
+${S} .sc-grid{gap:6px!important;}
+${S} .sc-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;align-content:start!important;gap:1px 10px!important;padding:8px 12px!important;min-height:0!important;}
+${S} .sc-card > *{grid-column:1/-1!important;grid-row:auto!important;margin:0!important;min-width:0;}
+${S} .sc-card > h3{font-size:15px!important;line-height:1.25!important;}
+${S} .sc-card > p{font-size:12px!important;line-height:1.4!important;}
+${S} .sc-card > .sc-label{font-size:9px!important;line-height:1.4!important;}
+${S} .sc-card > progress{width:100%!important;height:5px!important;margin:3px 0!important;}
+${S} .sc-card > svg{display:none!important;}
+${S} .sc-card:has(> .sc-item-image){grid-template-columns:44px minmax(0,1fr) auto!important;}
+${S} .sc-card > .sc-item-image{grid-column:1!important;grid-row:1/span 2!important;width:44px!important;height:44px!important;}
+${S} .sc-card:has(> .sc-item-image) > .sc-label{grid-column:2/-1!important;grid-row:1!important;align-self:end;}
+${S} .sc-card:has(> .sc-item-image) > h3{grid-column:2/-1!important;grid-row:2!important;align-self:start;}
+${S} .sc-card > .sc-form{margin:4px 0 0!important;}
+${S} .sc-card .sc-action,${S} .sc-mount-card .sc-action{min-height:34px!important;padding:4px 14px!important;font-size:12px!important;}
+${S} .sc-card > .sc-action{justify-self:start;margin-top:4px!important;}
+/* Shop: price under the name, amount and Purchase on the right. */
+${S} .sc-card.sc-card-shop > .sc-item-image{grid-row:1/span 3!important;}
+${S} .sc-card.sc-card-shop > :is(.sc-label,h3,p){grid-column:2!important;}
+${S} .sc-card.sc-card-shop > p{grid-row:3!important;}
+${S} .sc-card.sc-card-shop > .sc-form{grid-column:3!important;grid-row:1/span 3!important;display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:6px!important;margin:0!important;}
+${S} .sc-card-shop .sc-form label{display:none!important;}
+${S} .sc-card-shop .sc-form input{width:48px!important;min-width:0!important;height:34px!important;min-height:0!important;padding:2px 6px!important;box-sizing:border-box!important;}
+/* Needed items and rewards: two per row. */
+${S} .sc-reward-items{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 10px!important;margin:4px 0 0!important;}
+${S} .sc-reward-item{gap:6px!important;padding:0!important;min-height:0!important;font-size:11px!important;}
+${S} .sc-reward-item .sc-item-image{width:28px!important;height:28px!important;flex:none;}
+${S} .sc-reward-item strong{flex:1;min-width:0;font-size:11px!important;line-height:1.2!important;}
+${S} .sc-reward-item span{font-size:11px!important;white-space:nowrap;}
+/* Leaderboards and rewards. */
+${S} .sc-own-standing{padding:6px 10px!important;margin:0 0 8px!important;gap:2px 10px!important;font-size:12px!important;}
+${S} .sc-rank-boards{gap:8px!important;}
+${S} .sc-rank-board{padding:8px!important;}
+${S} .sc-rank-board > h3{font-size:16px!important;line-height:1.25!important;margin:0 0 4px!important;}
+${S} .sc-rank-row{padding:4px 8px!important;min-height:0!important;gap:8px!important;}
+${S} .sc-rank-row .sc-avatar{width:30px!important;height:30px!important;}
+${S} .sc-rank-row > div > *{margin:0!important;line-height:1.3!important;}
+${S} .sc-reward-tier{padding:6px 8px!important;margin:0 0 6px!important;}
+${S} .sc-reward-tier > .sc-rank-ribbon{font-size:13px!important;padding:1px 8px!important;}
+/* Guilds: rank, emblem, name and tag on one line, the numbers under it. */
+${S} .sc-guild-podium{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+${S} .sc-guild-standard{display:grid!important;grid-template-columns:auto 36px minmax(0,1fr) auto!important;align-items:center;gap:0 10px!important;padding:8px 10px!important;
+  min-height:0!important;clip-path:none!important;text-align:left!important;margin:0!important;}
+${S} .sc-guild-standard > *{margin:0!important;}
+${S} .sc-guild-standard > .sc-rank-ribbon{grid-column:1;grid-row:1/span 2;font-size:13px!important;padding:2px 6px!important;min-width:26px;text-align:center;}
+${S} .sc-guild-standard > :is(.sc-guild-emblem,svg){grid-column:2;grid-row:1/span 2;width:36px!important;height:36px!important;}
+${S} .sc-guild-standard > .sc-label{grid-column:3/-1;grid-row:1;font-size:8px!important;}
+${S} .sc-guild-standard > h3{grid-column:3;grid-row:2;font-size:15px!important;line-height:1.25!important;}
+${S} .sc-guild-standard > .sc-guild-tag{grid-column:4;grid-row:2;font-size:11px!important;}
+${S} .sc-guild-stats{grid-column:1/-1;grid-row:3;display:grid!important;grid-template-columns:none!important;grid-auto-flow:column;grid-template-rows:auto auto;
+  grid-auto-columns:minmax(0,1fr);gap:0 8px!important;padding:4px 0 0!important;margin:4px 0 0!important;}
+${S} .sc-guild-stats :is(dt,dd){margin:0!important;padding:0!important;text-align:left!important;font-size:11px!important;line-height:1.35!important;}
+${S} .sc-guild-stats dt{font-size:9px!important;opacity:.75;}
+/* Caravans. */
+${S} .sc-form.sc-confirmation{padding:8px 10px!important;margin:0 0 8px!important;gap:6px 10px!important;}
+${S} .sc-form.sc-confirmation label{font-size:11px!important;line-height:1.4!important;}
+${S} .sc-mount-choices{gap:6px!important;}
+${S} .sc-mount-card{padding:8px 10px!important;grid-template-columns:56px minmax(0,1fr)!important;gap:0 10px!important;min-height:0!important;}
+${S} .sc-mount-card .sc-mount-image{width:56px!important;height:64px!important;}
+${S} .sc-mount-card > *{margin:0!important;}
+${S} .sc-mount-card h3{font-size:15px!important;line-height:1.25!important;}
+${S} .sc-mount-card :is(p,.sc-price){font-size:12px!important;line-height:1.35!important;}
 `;
     }
 
@@ -3600,6 +4755,7 @@ ${H} iframe.hunt-frame{flex:1 1 auto!important;display:block!important;width:100
             if (BATTLE) enableBattle();
             if (BATTLE || BAR()) enableDock();
             enableDash();
+            enablePage();
             enableGd();
             enableXp();
             enableTidy();
@@ -3607,6 +4763,7 @@ ${H} iframe.hunt-frame{flex:1 1 auto!important;display:block!important;width:100
             disableTidy();
             disableXp();
             disableGd();
+            disablePage();
             disableDash();
             if (WAVE) disable();
             disableDock();

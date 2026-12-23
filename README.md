@@ -9,7 +9,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 | Piece | Version | Runs on | Install |
 | --- | --- | --- | --- |
-| Veyra - Mobile Interface | 0.4.20 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
+| Veyra - Mobile Interface | 0.4.23 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
 | Veyra - Active Wave Suite | 0.11.0 | computer + iPhone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.5.2 | computer + iPhone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
 | Veyra \| Guild Dungeon Suite | 0.4.5 | computer + iPhone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
@@ -18,7 +18,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 ## What each one does
 
-**Veyra - Mobile Interface**: Phone layout for Veyra (portrait and landscape). Every page: swipeable top-bar stats, a compact mail chip, chat closes on a tap outside it. Home page and All Gates: compact rows and small icons. Wave pages: compact…
+**Veyra - Mobile Interface**: Phone layout for Veyra (portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a compact mail chip, chat closes…
 
 **Veyra - Active Wave Suite**: MY DMG, expected EXP, loot thresholds, expiry timers and Loot X EXP total for active_wave.php, plus one-tap Claim on graveyard cards with a Loot Gained popup (Close & refresh). Replaces the five standalone wave scripts.
 
