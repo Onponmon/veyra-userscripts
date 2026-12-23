@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.23
+// @version      0.4.24
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -144,6 +144,8 @@
  *        days. Black Merchant, Legendary Forge, Decraft, Relics, Weekly Treasury: one short row or card per item. Guild
  *        Members (the columns lay on top of each other): two lines per member, tap for the joined date. Treasury and
  *        its ledger (Amount and Note ran off the screen): two lines per entry. World map: smaller pins.
+ * 0.4.24 (12/23, user report): winter event popups (carousel prizes, rules, stages, rewards) open in the middle of the
+ *        screen you are on. The game's own CSS put them at the top of the page, out of sight when you had scrolled down.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -165,7 +167,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.23';
+    const VERSION = '0.4.24';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -1505,7 +1507,9 @@ body.${P}-evt:has(#content > #court) .reward-boards{margin-top:8px!important;gap
 body.${P}-evt:has(#content > #court) .ec-ranking-board{padding:0!important;margin:0!important;}
 body.${P}-evt:has(#content > #court) .ranking-prizes summary{padding:8px 0!important;font-size:15px!important;}
 body.${P}-evt:has(#content > #court) .winter-podium img{width:56px!important;margin-bottom:2px!important;}
-/* Its popups (rules, stages, rewards). */
+/* Its popups (rules, stages, rewards, carousel prizes). The game sets position:relative on every dialog, which undoes the
+   browser's fixed placement: the popup sat at the top of the page while you were further down (0.4.24). */
+body.${P}-evt dialog#popup:has(> #subject):modal{position:fixed!important;inset:0!important;margin:auto!important;}
 body.${P}-evt dialog#popup:has(> #subject){padding:14px!important;}
 body.${P}-evt dialog#popup:has(> #subject) > h2{font-size:19px!important;margin:2px 36px 6px 0!important;}
 body.${P}-evt dialog#popup:has(> #subject) h3{font-size:15px!important;margin:8px 0 2px!important;}
