@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.24
+// @version      0.4.25
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -146,6 +146,9 @@
  *        its ledger (Amount and Note ran off the screen): two lines per entry. World map: smaller pins.
  * 0.4.24 (12/23, user report): winter event popups (carousel prizes, rules, stages, rewards) open in the middle of the
  *        screen you are on. The game's own CSS put them at the top of the page, out of sight when you had scrolled down.
+ * 0.4.25 (12/23, user request): winter event: rewards popup as wide as the phone, two items per row with a small icon (ten
+ *        items fit without scrolling). "Skip animation" button while the carousel spins: the prizes are already decided
+ *        when the wheel starts, so it only cuts the game's waiting short; nothing is sent.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -167,7 +170,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.24';
+    const VERSION = '0.4.25';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -1511,6 +1514,16 @@ body.${P}-evt:has(#content > #court) .winter-podium img{width:56px!important;mar
    browser's fixed placement: the popup sat at the top of the page while you were further down (0.4.24). */
 body.${P}-evt dialog#popup:has(> #subject):modal{position:fixed!important;inset:0!important;margin:auto!important;}
 body.${P}-evt dialog#popup:has(> #subject){padding:14px!important;}
+body.${P}-evt dialog#popup:has(> #subject):has(.results){width:min(94vw,440px)!important;max-width:none!important;}
+body.${P}-evt dialog#popup:has(> #subject) > .over{display:block;margin-right:44px;}
+body.${P}-evt dialog#popup:has(> #subject) .results{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;margin:0 0 8px!important;}
+body.${P}-evt dialog#popup:has(> #subject) .results:has(> :nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-evt dialog#popup:has(> #subject) .results > div{display:grid!important;grid-template-columns:auto minmax(0,1fr);justify-items:start!important;align-items:center;gap:0 8px!important;
+  padding:5px 8px!important;text-align:left!important;font-size:12px!important;line-height:1.25;}
+body.${P}-evt dialog#popup:has(> #subject) .results .icon{width:32px!important;height:32px!important;}
+#${P}-skip{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;min-height:44px;padding:10px 22px;
+  border:1px solid #ffdc93;border-radius:22px;background:#132b45;color:#ffdb91;font:bold 14px/1.2 "Trebuchet MS",Verdana,sans-serif;box-shadow:0 4px 18px #000a;}
+#${P}-skip[disabled]{opacity:.6;}
 body.${P}-evt dialog#popup:has(> #subject) > h2{font-size:19px!important;margin:2px 36px 6px 0!important;}
 body.${P}-evt dialog#popup:has(> #subject) h3{font-size:15px!important;margin:8px 0 2px!important;}
 body.${P}-evt dialog#popup:has(> #subject) p{font-size:13px!important;line-height:1.45!important;margin:2px 0 6px!important;}
@@ -3764,6 +3777,60 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
         }
     }
 
+    // Winter event carousel (0.4.25): "Skip animation". The game asks its server first and only then spins the wheel to the
+    // prizes it got back, with waits made by its own `new Promise(r => setTimeout(r, n))`. While a spin runs, #content is
+    // aria-busy and .prize.active moves; only then the button shows. A tap makes those waits end at once until #content is
+    // no longer busy, then setTimeout is the page's own again. No request, nothing chosen or changed.
+    // The page function runs from a <script> element, so it also works where a manager isolates scripts from the page.
+    const spin = { obs: null, btn: null };
+    function spinSkipInPage() {
+        const box = document.getElementById('content'), own = window.setTimeout;
+        if (!box || box.getAttribute('aria-busy') !== 'true') return;
+        // The game's waits pass a promise's own resolve function (native code); every other timer keeps its time.
+        const quick = function (fn, ms, ...rest) {
+            if (typeof fn === 'function' && ms <= 1000 && !rest.length && /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(fn))) {
+                queueMicrotask(fn);
+                return 0;
+            }
+            return own.call(window, fn, ms, ...rest);
+        };
+        window.setTimeout = quick;
+        const seen = new MutationObserver(() => {
+            if (box.getAttribute('aria-busy') === 'true') return;
+            seen.disconnect();
+            if (window.setTimeout === quick) window.setTimeout = own;
+        });
+        seen.observe(box, { attributes: true, attributeFilter: ['aria-busy'] });
+    }
+
+    function enableSpinSkip() {
+        const box = $('#content');
+        if (spin.obs || !box || !$('#popup')) return;
+        spin.obs = new MutationObserver(list => {
+            if (box.getAttribute('aria-busy') !== 'true') { spin.btn?.remove(); spin.btn = null; return; }
+            if (spin.btn || !list.some(m => m.target.matches('.prize.active'))) return;
+            const btn = spin.btn = el('button', '', 'Skip animation');
+            btn.id = `${P}-skip`;
+            btn.type = 'button';
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
+                btn.disabled = true;
+                const s = el('script', '', `(${spinSkipInPage})()`);
+                document.head.appendChild(s);
+                s.remove();
+            });
+            document.body.appendChild(btn);
+        });
+        spin.obs.observe(box, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-busy'] });
+    }
+
+    function disableSpinSkip() {
+        spin.obs?.disconnect();
+        spin.obs = null;
+        spin.btn?.remove();
+        spin.btn = null;
+    }
+
     function enablePage() {
         if (pg.on || !document.body || !(BAR() || PAGE_CLS) || DASH || GATES || GD) return;
         pg.on = true;
@@ -3779,6 +3846,7 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
         if (PAGE_CLS) document.body.classList.add(...pageClasses());
         if (PAGE_CLS === 'cards') markCards();
         if (/^items/.test(PAGE_CLS)) markItems();
+        if (PAGE === 'event_page') enableSpinSkip();
         if (PAGE === 'guild_members') $$('.wrap table tbody > tr').forEach(n => n.classList.add(`${P}-card`));
         if (PAGE === 'adventurers_guild') $$('.quest-row, .adv-shop-row').forEach(n => n.classList.add(`${P}-card`));
     }
@@ -3786,6 +3854,7 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
     function disablePage() {
         if (!pg.on) return;
         pg.on = false;
+        disableSpinSkip();
         document.body.classList.remove(`${P}-pg`);
         if (PAGE_CLS) document.body.classList.remove(...pageClasses());
         $$(`.${P}-pg-back`).forEach(n => n.classList.remove(`${P}-pg-back`));

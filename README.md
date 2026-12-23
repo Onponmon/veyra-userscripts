@@ -9,7 +9,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 | Piece | Version | Runs on | Install |
 | --- | --- | --- | --- |
-| Veyra - Mobile Interface | 0.4.24 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
+| Veyra - Mobile Interface | 0.4.25 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
 | Veyra - Active Wave Suite | 0.11.0 | computer + iPhone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.5.2 | computer + iPhone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
 | Veyra \| Guild Dungeon Suite | 0.4.5 | computer + iPhone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
