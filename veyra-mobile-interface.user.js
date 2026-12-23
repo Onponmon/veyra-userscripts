@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.25
+// @version      0.4.26
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -149,6 +149,9 @@
  * 0.4.25 (12/23, user request): winter event: rewards popup as wide as the phone, two items per row with a small icon (ten
  *        items fit without scrolling). "Skip animation" button while the carousel spins: the prizes are already decided
  *        when the wheel starts, so it only cuts the game's waiting short; nothing is sent.
+ * 0.4.26 (12/23): expedition loot dialog: the game's "Shared automatically among active hunters" note is shown on each
+ *        shared drop again (small, under the name; rarity on the right). Dagorath Expedition Auto only confirms shared loot
+ *        when it can see that text on two cards, and this layout hid it.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -170,7 +173,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.25';
+    const VERSION = '0.4.26';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -3878,7 +3881,7 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
     //    frame's document (same origin) and adds a style sheet and a class there. The popup itself is made
     //    full screen so the frame gets the whole phone.
     //  - Runs (event_hunt.php?party=…&view=map|battle) are top-level pages: same sheet, applied directly.
-    // CSS only, plus display marks the CSS reads (shared loot count, open places count, "shared" cards; since 0.4.4
+    // CSS only, plus display marks the CSS reads (open places count; since 0.4.4
     // the crafting marks: open / ready / done-upgrade cards, "have/need" on ingredients; since 0.4.5 .vmi-xp-item on
     // Loot & donations rows; since 0.4.11 on Guild Inventory donation rows, with data-vmi-own = the count you own; since 0.4.12 open state on
     // loot award cards; the 0.4.17 battle-board marks moved to the Expedition Suite in 0.4.18) and
@@ -4248,9 +4251,8 @@ ${D} .loot-timer{position:sticky!important;top:-10px;z-index:3;margin:0 -10px 6p
 ${D} .loot-grid ~ .actions,${D} .power-choices ~ .actions{position:sticky!important;bottom:-10px;z-index:3;margin:6px -10px -10px!important;
   padding:8px 10px!important;background:rgba(13,17,22,.96);border-top:1px solid rgba(255,255,255,.12);}
 /* Loot: one row per drop. Small picture, "2 x Name", rarity under it; Claim on the right for contested drops,
-   "Shared" for the automatic ones (their long note is counted once above the list). */
+   the automatic ones keep the game's note on the second line, word for word: Dagorath Expedition Auto looks for it. */
 ${D} .loot-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:4px!important;margin:4px 0!important;}
-${D} .loot-grid[data-vmi-shared]:not([data-vmi-shared=""])::before{content:attr(data-vmi-shared);font-size:11px;opacity:.75;padding:0 2px 2px;}
 ${D} .loot-card{display:grid!important;grid-template-columns:32px minmax(0,1fr) auto;
   grid-template-areas:"img name act" "img rar note";align-items:center;column-gap:8px;row-gap:0;
   padding:5px 8px!important;margin:0!important;min-height:0!important;}
@@ -4261,8 +4263,8 @@ ${D} .loot-card > strong{grid-area:name;font-size:14px!important;line-height:1.2
 ${D} .loot-card > .eyebrow{grid-area:rar;margin:0!important;}
 ${D} .loot-card > small{grid-area:note;justify-self:end;font-size:10px!important;margin:0!important;white-space:nowrap;}
 ${D} .loot-card > button{grid-area:act;justify-self:end;min-height:34px!important;padding:2px 12px!important;font-size:13px!important;margin:0!important;}
-${D} .loot-card.${P}-xp-shared > small{display:none!important;}
-${D} .loot-card.${P}-xp-shared::after{content:"Shared";grid-area:act;justify-self:end;font-size:11px;opacity:.6;}
+${D} .loot-card:not(:has(> button)){grid-template-areas:"img name rar" "img note note";}
+${D} .loot-card:not(:has(> button)) > small{justify-self:start;}
 /* Route votes and powers. */
 ${D} .vote-option{padding:8px 10px!important;margin:0 0 6px!important;min-height:0!important;}
 ${D} .vote-option small,${D} .vote-option em{font-size:12px!important;line-height:1.35!important;}
@@ -4480,17 +4482,6 @@ ${S} .sc-mount-card :is(p,.sc-price){font-size:12px!important;line-height:1.35!i
         rec.timer = null;
         const doc = rec.doc;
         if (!doc.defaultView || !doc.body) return;
-        for (const grid of doc.querySelectorAll('.loot-grid')) {
-            let shared = 0;
-            for (const card of grid.querySelectorAll(':scope > .loot-card')) {
-                const auto = !card.querySelector('button') &&
-                    /shared automatically/i.test(clean(card.querySelector(':scope > small')?.textContent));
-                card.classList.toggle(`${P}-xp-shared`, auto);
-                if (auto) shared++;
-            }
-            const text = shared ? `${shared} ${shared === 1 ? 'drop is' : 'drops are'} shared automatically among active hunters` : '';
-            if (grid.getAttribute('data-vmi-shared') !== text) grid.setAttribute('data-vmi-shared', text);
-        }
         for (const roster of doc.querySelectorAll('.lodge-roster')) {
             const n = roster.querySelectorAll(':scope > .empty-slot').length;
             const text = n ? `＋ ${n} open place${n === 1 ? '' : 's'}` : '';
@@ -4618,11 +4609,11 @@ ${S} .sc-mount-card :is(p,.sc-price){font-size:12px!important;line-height:1.35!i
             doc.removeEventListener('click', rec.click);
             rec.style.remove();
             doc.documentElement.classList.remove(`${P}-xp`, `${P}-xp-showall`);
-            for (const cls of ['xp-shared', 'clamp', 'xp-open', 'xp-ready', 'xp-past', 'xp-nosrc', 'xp-item']) {
+            for (const cls of ['clamp', 'xp-open', 'xp-ready', 'xp-past', 'xp-nosrc', 'xp-item']) {
                 for (const n of doc.querySelectorAll(`.${P}-${cls}`)) n.classList.remove(`${P}-${cls}`);
             }
-            for (const n of doc.querySelectorAll('[data-vmi-shared], [data-vmi-open], [data-vmi-qty], [data-vmi-hidden], [data-vmi-own]')) {
-                for (const a of ['data-vmi-shared', 'data-vmi-open', 'data-vmi-qty', 'data-vmi-hidden', 'data-vmi-own']) n.removeAttribute(a);
+            for (const n of doc.querySelectorAll('[data-vmi-open], [data-vmi-qty], [data-vmi-hidden], [data-vmi-own]')) {
+                for (const a of ['data-vmi-open', 'data-vmi-qty', 'data-vmi-hidden', 'data-vmi-own']) n.removeAttribute(a);
             }
         } catch (_) { /* frame already gone */ }
     }

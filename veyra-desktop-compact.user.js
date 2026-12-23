@@ -1,0 +1,1772 @@
+// ==UserScript==
+// @name         Veyra - Desktop Compact
+// @namespace    veyra-local-tools
+// @version      0.2.0
+// @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
+// @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
+// @author       Onponmon
+// @description  Computer layout for Veyra, borrowed from the Mobile Interface: monsters, items, rewards, shops, pets, gates, expeditions and the other lists as short rows with small pictures, at most two per row. Winter event: a "Skip animation" button while the carousel spins. Only the look changes; nothing is sent to the game. Does nothing on phones.
+// @match        https://demonicscans.org/*
+// @match        https://www.demonicscans.org/*
+// @match        https://veyragame.com/*
+// @match        https://www.veyragame.com/*
+// @run-at       document-start
+// @grant        none
+// @noframes
+// ==/UserScript==
+/*
+ * 0.2.0 (2026-12-23) Dragon Realm expeditions: Hunters' Lodge, guild services, Sanctuary popups and the dialogs of a run
+ *   (loot, votes, powers, enemy details) as rows, at most two per row. The run's map and battle board stay the game's.
+ * 0.1.0 (2026-12-23) First version. Page styles taken from the Mobile Interface 0.4.25 (its landscape layout is already
+ *   two per row) and adapted for a mouse and a wide window; wave, battle and dungeon floor rows written for the desktop.
+ *
+ * Layout only. Pages without a layout here are left as the game draws them. Undone when the window is narrower than
+ * 900px or the main pointer is a finger (phones and tablets: that is the Mobile Interface's side).
+ */
+
+(() => {
+    'use strict';
+
+    const VERSION = '0.2.0';
+    const P = 'vdc';
+    const DESKTOP = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
+
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+    const el = (tag, cls, text) => {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text != null) node.textContent = text;
+        return node;
+    };
+
+    // Page name -> layout classes on <body>. A page that isn't listed is not touched.
+    const PAGE = (location.pathname.match(/\/(\w+)\.php$/i) || [])[1]?.toLowerCase() || '';
+    const LAYOUT = new Map(Object.entries({
+        game_dash: 'dash', gates: 'gates', active_wave: 'wave', battle: 'battle', collections: 'cards', achievements: 'cards',
+        creative_contest: 'contest', olympus: 'oly', inventory: 'items inv', pets: 'items petp', blacksmith: 'smith', merchant: 'shop',
+        power_crystals: 'crys', pvp: 'hub pvp', adventurers_guild: 'hub adv', battle_pass: 'bp', player: 'prof', guild_join_create: 'gdir',
+        black_merchant: 'bmer', legendary_forge: 'forge', legendary_decraft: 'decr', relics: 'relic', weekly_deals: 'deal', world_map: 'map',
+        event_page: 'evt', event_hunt: 'hunt', guild_dungeon: 'gd-hall', guild_dungeon_location: 'gd-floor', guild_dash: 'gd-guild' })).get(PAGE);
+    if (!LAYOUT) return;
+    const classes = LAYOUT.split(' ').map(c => `${P}-${c}`);
+
+    const W = `body.${P}-wave`;
+    const C = `${W} .monster-card`;
+    const style = el('style');
+    style.id = `${P}-style`;
+    style.textContent = `
+/* ---------- home page, game_dash.php ---------- */
+/* Gem shop promos (.ny-gems-shop: Black Friday "Midnight Vault" and the other seasonal shops): one line per tier,
+   tap it to show the game's own bonus lines and buy buttons. Nothing here is ever clicked by the script. */
+body.${P}-dash .ny-gems-shop .vault-sigil,body.${P}-dash .ny-gems-shop .vault-stamp{display:none!important;}
+body.${P}-dash .ny-gems-shop .ny-shop-header{display:block!important;margin:6px 0 10px!important;}
+body.${P}-dash .ny-gems-shop .ny-shop-text h2{font-size:24px!important;line-height:1.1!important;margin:2px 0!important;letter-spacing:0!important;}
+body.${P}-dash .ny-gems-shop .ny-subtext{margin:2px 0 0!important;font-size:13px!important;}
+body.${P}-dash .ny-gems-shop .ny-packs-grid{display:flex!important;flex-direction:column!important;gap:6px!important;}
+body.${P}-dash .ny-gems-shop .ny-pack-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;column-gap:10px;row-gap:8px;min-height:0!important;padding:10px 12px!important;cursor:pointer;transform:none!important;}
+body.${P}-dash .ny-gems-shop .ny-pack-card::after{content:"▸";grid-column:3;grid-row:1;font-size:14px;opacity:.75;text-align:right;}
+body.${P}-dash .ny-gems-shop .ny-pack-card.${P}-open::after{content:"▾";}
+body.${P}-dash .ny-gems-shop .ny-pack-ribbon{position:static!important;grid-column:1;grid-row:1;padding:0!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block!important;}
+body.${P}-dash .ny-gems-shop .ny-pack-meta{grid-column:2;grid-row:1;display:flex!important;align-items:baseline;gap:10px!important;margin:0!important;white-space:nowrap;}
+body.${P}-dash .ny-gems-shop .ny-pack-gems{font-size:15px!important;}
+body.${P}-dash .ny-gems-shop .ny-pack-price{font-size:15px!important;}
+body.${P}-dash .ny-gems-shop .ny-pack-card > :not(.ny-pack-ribbon):not(.ny-pack-meta){grid-column:1/-1;}
+body.${P}-dash .ny-gems-shop .ny-pack-card:not(.${P}-open) > :not(.ny-pack-ribbon):not(.ny-pack-meta){display:none!important;}
+body.${P}-dash .ny-gems-shop .ny-shop-foot{margin-top:8px!important;}
+body.${P}-dash .ny-gems-shop .ny-tiny{font-size:12px!important;}
+/* Core Activities: one row per activity, a 64px picture and the title; the whole row is the game's link. */
+body.${P}-dash .hero-grid{display:flex!important;flex-direction:column!important;gap:6px!important;}
+body.${P}-dash .hero-grid .event-card{width:100%!important;max-width:none!important;margin:0!important;display:grid!important;grid-template-columns:64px minmax(0,1fr);align-items:center;min-height:0!important;overflow:hidden;}
+body.${P}-dash .hero-grid .event-media{width:64px!important;height:64px!important;min-height:0!important;aspect-ratio:auto!important;}
+body.${P}-dash .hero-grid .event-media img{width:64px!important;height:64px!important;object-fit:cover!important;}
+body.${P}-dash .hero-grid .event-badge{font-size:10px!important;padding:1px 4px!important;top:3px!important;left:3px!important;right:auto!important;}
+body.${P}-dash .hero-grid .event-body{padding:6px 10px!important;min-width:0;}
+body.${P}-dash .hero-grid .event-title{font-size:15px!important;margin:0!important;line-height:1.25!important;}
+body.${P}-dash .hero-grid .event-body > div{font-size:13px!important;margin:2px 0 0!important;line-height:1.3!important;}
+body.${P}-dash .hero-grid .event-body > div span[style*="block"]{display:inline!important;margin:0 0 0 4px!important;}
+body.${P}-dash .hero-grid .event-cta{display:none!important;}
+body.${P}-dash .hero-header{margin-bottom:8px!important;}
+/* Game Menu: small icons, 4 per row, name under each (the game's own links). */
+body.${P}-dash .gates-flex{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px!important;}
+body.${P}-dash .gates-flex > a.gate-link{display:block;min-width:0;}
+body.${P}-dash .gates-flex .gate-card{width:auto!important;margin:0!important;border-radius:10px!important;transform:none!important;}
+body.${P}-dash .gates-flex .gate-card img{aspect-ratio:1/1;width:100%!important;height:auto!important;}
+body.${P}-dash .gates-flex .gate-card-name{padding:4px 2px 6px!important;font-size:12px!important;line-height:1.2!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(2.4em + 10px);}
+/* ---------- All Gates, gates.php ---------- */
+/* One row per gate: 72px picture (ACTIVE badge on it), name and recommended level; the whole row is the game's link. */
+body.${P}-gates .back-row{margin:10px auto 0!important;padding:0 12px!important;}
+body.${P}-gates .back-btn{padding:6px 12px!important;font-size:14px!important;}
+body.${P}-gates .container{padding:10px 12px!important;}
+body.${P}-gates .container > h1{font-size:22px!important;margin:0 0 4px!important;}
+body.${P}-gates .container > .sub{font-size:13px!important;line-height:1.35!important;margin:0 0 10px!important;}
+body.${P}-gates .grid{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:8px!important;}
+body.${P}-gates .gate-card{width:100%!important;max-width:none!important;display:grid!important;grid-template-columns:72px minmax(0,1fr) 18px;align-items:center;column-gap:12px;border-radius:12px!important;transform:none!important;}
+body.${P}-gates .gate-card::after{content:"\\203A";font-size:24px;line-height:1;opacity:.6;justify-self:end;padding-right:8px;}
+body.${P}-gates .gate-card .media{width:72px!important;height:72px!important;aspect-ratio:auto!important;}
+body.${P}-gates .gate-card .badge{top:3px!important;left:3px!important;padding:1px 5px!important;font-size:10px!important;letter-spacing:0!important;}
+body.${P}-gates .gate-card .body{padding:8px 0!important;min-width:0;}
+body.${P}-gates .gate-card .title{font-size:17px!important;margin:0 0 4px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-gates .gate-card .meta{margin:0!important;}
+body.${P}-gates .gate-card .pill{font-size:12px!important;padding:3px 8px!important;}
+body.${P}-gates .gate-card .cta{display:none!important;}
+/* Collections and Achievements: one short row per card: name and count, a thin bar, reward and button. A tap on the
+   row opens the needed items / the description. Claimed ones are dimmed, claimable ones get a gold edge. */
+/* The game leaves 0 on the left and 20px on the right of the page here. */
+body.${P}-cards{padding-left:8px!important;padding-right:8px!important;}
+body.${P}-cards .wrap > br{display:none;}
+body.${P}-cards .notice{padding:6px 10px!important;margin:4px 0 8px!important;font-size:13px;line-height:1.4;}
+body.${P}-cards .panel > .desc{font-size:13px!important;line-height:1.4!important;margin:0 0 8px!important;}
+body.${P}-cards .gate-menu{gap:6px!important;margin:6px 0 8px!important;padding:2px 1px!important;}
+body.${P}-cards .gate-tab{min-height:36px!important;padding:0 10px!important;gap:6px!important;font-size:14px;}
+body.${P}-cards .gate-count{font-size:12px!important;padding:1px 5px!important;min-width:0!important;}
+body.${P}-cards .gate-selection{margin:0 0 6px!important;font-size:13px!important;}
+body.${P}-cards .grid{gap:6px!important;}
+body.${P}-cards .${P}-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:start;column-gap:10px!important;row-gap:4px!important;padding:8px 10px!important;border-radius:10px!important;cursor:pointer;}
+body.${P}-cards .${P}-card > .title{grid-column:1;grid-row:1;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-cards .${P}-card > .title::before{content:"▸";display:inline-block;width:14px;font-size:12px;opacity:.6;}
+body.${P}-cards .${P}-card.${P}-open > .title::before{content:"▾";}
+body.${P}-cards .${P}-card.${P}-open > .title{white-space:normal;}
+body.${P}-cards .${P}-card > .row:has(+ .bar){grid-column:2;grid-row:1;margin:0!important;gap:8px!important;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+body.${P}-cards .${P}-card > .row[data-vdc-min]::before{content:"≥ " attr(data-vdc-min) " dmg";color:#9295ac;}
+body.${P}-cards .${P}-card > .bar{grid-column:1/-1;grid-row:2;height:4px!important;}
+body.${P}-cards .${P}-card > .bar + .row{grid-column:1/-1;grid-row:3;margin:0!important;}
+body.${P}-cards .${P}-card > .bar + .row > :first-child{min-width:0;font-size:13px!important;line-height:1.35!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-cards .${P}-card.${P}-open > .bar + .row > :first-child{white-space:normal;}
+body.${P}-cards .${P}-card .btn{flex:none;min-height:36px;padding:5px 14px!important;font-size:14px;}
+body.${P}-cards .${P}-card .btn[disabled]{min-height:0;padding:2px 8px!important;font-size:12px;}
+body.${P}-cards .${P}-card:has(.claim-btn:not([disabled])){border-color:#ffd369!important;}
+body.${P}-cards .${P}-card.${P}-done{opacity:.6;}
+body.${P}-cards .${P}-card.${P}-done.${P}-open{opacity:1;}
+body.${P}-cards .${P}-card > .desc,body.${P}-cards .${P}-card > .req-list{grid-column:1/-1;grid-row:4;font-size:13px!important;line-height:1.4!important;}
+body.${P}-cards .${P}-card:not(.${P}-open) > .desc,body.${P}-cards .${P}-card:not(.${P}-open) > .req-list{display:none!important;}
+body.${P}-cards .req-list{gap:4px!important;}
+body.${P}-cards .req-item{padding:4px 8px 4px 4px!important;gap:8px!important;border-radius:8px!important;}
+body.${P}-cards .req-img{width:32px!important;height:32px!important;border-radius:6px!important;}
+body.${P}-cards .req-item > div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;column-gap:8px;}
+/* Creative contest (creative_contest.php): short cover, two ads per row. */
+body.${P}-contest .wrap > .bar{padding:6px 0!important;}
+body.${P}-contest .coverart{height:64px!important;}
+body.${P}-contest .intro{padding:10px 12px!important;}
+body.${P}-contest .intro h1{font-size:22px!important;letter-spacing:0!important;margin:4px 0!important;}
+body.${P}-contest .intro p{font-size:13px!important;line-height:1.45!important;margin:4px 0!important;}
+body.${P}-contest .intro .label{margin-top:6px!important;}
+body.${P}-contest nav{margin:4px 0 10px!important;}
+body.${P}-contest h2{font-size:18px!important;margin:2px 0 8px!important;}
+body.${P}-contest h3{font-size:15px!important;margin:2px 0 6px!important;}
+body.${P}-contest .entry-heading{margin-bottom:8px!important;gap:6px 12px!important;}
+body.${P}-contest :is(.sheet,.proof,.phase){padding:12px!important;}
+body.${P}-contest .tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+body.${P}-contest .tile .copy{padding:6px 8px!important;column-gap:6px!important;}
+body.${P}-contest .tile .copy small{font-size:10px!important;letter-spacing:.04em!important;}
+body.${P}-contest .tile .copy h3{font-size:13px!important;line-height:1.25!important;margin:2px 0 0!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+body.${P}-contest .poster span{font-size:11px!important;padding:2px 6px!important;bottom:4px!important;left:4px!important;}
+body.${P}-contest .empty{padding:20px 12px!important;}
+body.${P}-contest #tiers .ec-ranking-board{padding:10px!important;}
+body.${P}-contest #tiers .ec-reward-range{padding:5px 0!important;}
+body.${P}-contest #tiers .ec-reward-item img{width:36px!important;height:36px!important;}
+/* Olympus map (olympus.php): the map is the game's; its shop, stable, forge and domain popups are compact. */
+body.${P}-oly .modal{padding:12px!important;border-radius:14px!important;}
+body.${P}-oly .modal h2{font-size:18px!important;margin:0 0 4px!important;}
+body.${P}-oly .modal p,body.${P}-oly .brontes-forge-intro{font-size:14px;line-height:1.4!important;margin:4px 0 8px!important;}
+body.${P}-oly .modal .eyebrow{font-size:10px!important;padding:3px 8px!important;}
+body.${P}-oly .modal-actions{margin-top:10px!important;}
+body.${P}-oly .damon-shop-head{margin-bottom:6px!important;}
+body.${P}-oly .damon-shop-balance{padding:4px 10px!important;font-size:14px;margin-top:4px!important;}
+body.${P}-oly .damon-shop-grid{gap:6px!important;margin-top:6px!important;}
+body.${P}-oly .damon-item-card{grid-template-columns:48px minmax(0,1fr)!important;gap:10px!important;padding:8px!important;border-radius:12px!important;}
+body.${P}-oly .damon-item-img{width:48px!important;height:48px!important;border-radius:10px!important;}
+body.${P}-oly .damon-item-meta{font-size:13px!important;margin-top:2px!important;}
+body.${P}-oly .damon-buy-row{margin-top:6px!important;}
+body.${P}-oly .stable-hidden-section{margin-top:8px!important;padding:8px 10px!important;border-radius:12px!important;font-size:14px;}
+body.${P}-oly .brontes-forge-board{gap:6px!important;margin:8px 0!important;}
+body.${P}-oly .brontes-slot{min-height:84px!important;padding:8px 10px!important;border-radius:12px!important;}
+body.${P}-oly .brontes-slot-title{margin-bottom:4px!important;}
+body.${P}-oly .brontes-empty{min-height:44px!important;font-size:14px;}
+body.${P}-oly .brontes-forge-sigil{width:36px!important;height:36px!important;font-size:18px!important;}
+body.${P}-oly .brontes-forge-cost{padding:6px 10px!important;font-size:14px;}
+body.${P}-oly :is(.brontes-picked,.brontes-pick-card){grid-template-columns:48px minmax(0,1fr)!important;gap:10px!important;}
+body.${P}-oly :is(.brontes-picked,.brontes-pick-card) img{width:48px!important;height:48px!important;border-radius:10px!important;}
+body.${P}-oly .brontes-pick-card{padding:8px!important;border-radius:12px!important;}
+body.${P}-oly .brontes-picker-list{gap:6px!important;margin-top:8px!important;}
+/* ---------- item, shop, PvP and list pages ---------- */
+/* Built from the owner's page captures (2026-12-23). One row per thing: small picture, name, one line of facts, its
+   button on the right. Only the look changes: the order, the buttons and every form are the game's own. */
+
+/* Inventory and Pets share the item row. The name comes from the item's own info button (data-name)
+   and is an element of ours: the game draws the legendary glow with ::before / ::after. The display of
+   .grid and #equipment-controls is never set here: the game folds its inventory sections with it. */
+body.${P}-items .container{padding:4px 10px!important;}
+body.${P}-items .section{margin-bottom:14px!important;}
+body.${P}-items .section-title{font-size:16px!important;margin:0 0 6px!important;text-align:left!important;min-height:28px;line-height:28px;}
+body.${P}-items .grid{gap:6px!important;justify-content:flex-start!important;}
+body.${P}-items .slot-box{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:10px!important;row-gap:2px!important;width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:6px 8px!important;box-sizing:border-box!important;text-align:left!important;}
+body.${P}-items .slot-box > .${P}-iname{grid-column:2;grid-row:1;min-width:0;font-size:14px;font-weight:700;line-height:1.25;color:#f1f3ff;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+body.${P}-items .slot-box:is(.legendary,.pet-card-legendary) > .${P}-iname{color:#ffd369;}
+body.${P}-items .slot-box > :is(img,.item-container,.pet-img-wrap,.empty){grid-column:1;grid-row:1/span 2;width:44px!important;height:44px!important;min-height:0!important;margin:0!important;}
+body.${P}-items .slot-box > .empty{font-size:10px!important;overflow:hidden;}
+body.${P}-items .slot-box :is(.item-container,.pet-img-wrap) > img{width:100%!important;height:100%!important;object-fit:cover;display:block;}
+body.${P}-items .slot-box > :is(.legend-badge,.equipment-type-badge,.equipment-item-name,.orb-tag){display:none!important;}
+body.${P}-items .slot-box > .info-btn,body.${P}-items .slot-box > div:has(> .info-btn):not(.pet-img-wrap){grid-column:3;grid-row:1;justify-self:end;margin:0!important;}
+body.${P}-items .slot-box .info-btn{width:26px!important;height:26px!important;margin:0!important;}
+body.${P}-items .slot-box > .label{grid-column:2/-1;grid-row:2;display:flex!important;flex-wrap:wrap;align-items:center;gap:0 5px;margin:0!important;min-width:0;font-size:13px!important;font-weight:400!important;line-height:1.35;color:#b9bfda;}
+body.${P}-items .slot-box:has(> .btn) > .label{grid-column:2;}
+body.${P}-items .slot-box .label > br{display:none;}
+body.${P}-items .slot-box .label[data-vdc-type]::before{content:attr(data-vdc-type) " ·";}
+body.${P}-items .slot-box .label > div{order:-1;margin:0!important;font-size:13px!important;}
+body.${P}-items .slot-box .btn{margin:0!important;min-height:30px;padding:4px 12px!important;font-size:13px!important;}
+body.${P}-items .slot-box .label > .btn{margin-left:auto!important;}
+body.${P}-items .slot-box > .btn{grid-column:3;grid-row:2;}
+body.${P}-items .slot-box > .linked-crystals{grid-column:2/-1;grid-row:3;}
+body.${P}-items .linked-crystals{margin:0!important;justify-content:flex-start!important;text-align:left!important;}
+body.${P}-items .slot-box .label > .linked-crystals{order:3;flex:1 1 100%;}
+body.${P}-items .linked-crystal-chip{margin:0!important;padding:2px 8px!important;font-size:12px!important;display:inline-block!important;}
+body.${P}-items .slot-box > .qty-badge{grid-column:2;grid-row:2;justify-self:start;margin:0!important;padding:0!important;}
+body.${P}-items .slot-box:has(> .qty-badge) > .label{grid-column:3;}
+body.${P}-items .slot-box > .pet-element-line{grid-column:2/-1;grid-row:3;justify-self:start;margin:0!important;}
+/* Nothing to press (materials, templates): two per row. */
+body.${P}-inv .slot-box:not(:has(.btn)){width:calc(50% - 3px)!important;grid-template-columns:36px minmax(0,1fr) auto;column-gap:8px!important;}
+body.${P}-inv .slot-box:not(:has(.btn)) > img{width:36px!important;height:36px!important;}
+body.${P}-inv .slot-box:not(:has(.btn)) > .${P}-iname{font-size:13px;}
+body.${P}-inv .set-tabs{margin:4px 0 8px!important;gap:6px!important;}
+body.${P}-inv .set-tabs .tab{padding:7px 12px!important;font-size:14px!important;white-space:nowrap;}
+body.${P}-inv #equipment-controls{padding:8px!important;margin-bottom:8px!important;}
+body.${P}-inv #equipment-controls > div{gap:6px!important;flex-wrap:nowrap!important;}
+body.${P}-inv #equipment-controls > div > div{min-width:0!important;}
+body.${P}-inv #equipment-controls > div > div:last-child{flex:none!important;}
+body.${P}-inv #equipment-controls label{display:none!important;}
+body.${P}-inv #equipment-controls :is(select,button){min-height:36px;}
+/* Pets: picture, name, level and stats, power, a thin EXP bar, and the Equip / Unequip button. Tap for the rest
+   (Links, Promote, Ascend, Awaken, sigils). */
+body.${P}-petp h1{margin-top:4px!important;}
+body.${P}-petp > div:has(> a[href*="team="]){margin:6px 10px 0!important;gap:6px!important;}
+body.${P}-petp > div:has(> a[href*="team="]) > a{flex:1 1 0;min-width:0;padding:8px 4px!important;font-size:13px!important;text-align:center;}
+body.${P}-petp > div:has(> a[href*="qset="]){flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;}
+body.${P}-petp > div:has(> a[href*="qset="]) > a{flex:none!important;padding:8px 10px!important;}
+body.${P}-petp .${P}-pet{position:relative!important;grid-template-columns:56px minmax(0,1fr)!important;cursor:pointer;}
+body.${P}-petp .${P}-pet > .${P}-iname{padding-right:78px;-webkit-line-clamp:1;}
+body.${P}-petp .${P}-pet:not(.${P}-open) > .label{padding-right:78px;}
+body.${P}-petp .${P}-pet > .label{font-size:12px!important;gap:0;word-spacing:-1px;}
+body.${P}-petp .${P}-pet > .pet-img-wrap{width:56px!important;height:56px!important;align-self:start;}
+body.${P}-petp .${P}-pet .pet-stars-overlay{font-size:10px!important;padding:0 4px!important;bottom:2px!important;line-height:1.3!important;}
+body.${P}-petp .${P}-pet :is(.pet-image-badges,.pet-race){display:none!important;}
+body.${P}-petp .${P}-pet > .label{display:block!important;}
+body.${P}-petp .${P}-pet .pet-power{font-size:12px!important;line-height:1.35!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-petp .${P}-pet .exp-top{font-size:11px!important;color:#9aa0be!important;line-height:1.3;}
+body.${P}-petp .${P}-pet .exp-bar{height:4px!important;margin:1px 0 0!important;}
+body.${P}-petp .${P}-pet .exp-bar-inner{height:100%!important;}
+body.${P}-petp .${P}-pet:not(.${P}-open) :is(.info-btn,.levelup-row,.pet-sigils-panel,.${P}-pet-copies){display:none!important;}
+body.${P}-petp .${P}-pet:not(.${P}-open) .${P}-pet-acts{position:absolute;top:6px;right:8px;margin:0!important;}
+body.${P}-petp .${P}-pet:not(.${P}-open) .${P}-pet-acts > .btn:not(:first-child){display:none!important;}
+body.${P}-petp .${P}-pet.${P}-open > :not(.pet-img-wrap):not(.label):not(.${P}-iname){grid-column:1/-1;}
+body.${P}-petp .${P}-pet.${P}-open .pet-power{white-space:normal;}
+body.${P}-petp .${P}-pet .info-btn{width:22px!important;height:22px!important;}
+body.${P}-petp .${P}-pet.${P}-open .${P}-pet-acts{justify-content:flex-start!important;gap:6px!important;margin:6px 0 0!important;}
+body.${P}-petp .levelup-row{margin:6px 0 0!important;}
+body.${P}-petp .levelup-row .btn{min-height:34px!important;height:auto!important;}
+body.${P}-petp .pet-sigils-panel{margin-top:8px!important;padding:6px!important;}
+body.${P}-petp .pet-sigils-title{font-size:11px!important;margin:0 0 4px!important;}
+body.${P}-petp .pet-sigils-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;}
+body.${P}-petp .pet-sigil-slot{width:auto!important;min-width:0!important;min-height:40px!important;padding:4px!important;gap:5px!important;}
+body.${P}-petp .pet-sigil-orb{width:24px!important;height:24px!important;flex:none!important;}
+body.${P}-petp .pet-sigil-copy{min-width:0;}
+body.${P}-petp .pet-sigil-copy > *{font-size:11px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-petp .empty.slot-box{display:flex!important;flex-direction:row!important;flex-wrap:wrap;justify-content:flex-start!important;gap:4px 8px!important;}
+body.${P}-petp .empty.slot-box > *{margin:0!important;}
+body.${P}-petp .pet-gen-tag{padding:2px 8px!important;font-size:11px!important;}
+/* Blacksmith: picture, name, stats and Forge on one line, the materials under it. */
+body.${P}-smith .container{padding:8px 10px!important;}
+body.${P}-smith .topbar{margin:0 0 6px!important;}
+body.${P}-smith .topbar .title{font-size:22px!important;letter-spacing:0!important;}
+body.${P}-smith .gate-menu{gap:6px!important;margin:4px 0!important;padding:2px 1px!important;}
+body.${P}-smith .gate-tab{min-height:36px!important;padding:0 10px!important;font-size:14px!important;}
+body.${P}-smith .gate-count{font-size:12px!important;padding:1px 5px!important;min-width:0!important;}
+body.${P}-smith .gate-selection{margin:2px 0 6px!important;font-size:13px!important;}
+body.${P}-smith .recipe-grid{gap:6px!important;}
+body.${P}-smith .recipe-grid > .card{display:grid!important;grid-template-columns:48px minmax(0,1fr) 26px auto;align-items:center;column-gap:10px!important;row-gap:2px!important;padding:8px!important;min-height:0!important;text-align:left!important;border-radius:10px!important;}
+body.${P}-smith .card > .hover-wrap{display:contents!important;}
+body.${P}-smith .card .result-img{grid-column:1;grid-row:1/span 2;width:48px!important;height:48px!important;margin:0!important;border-radius:8px!important;}
+body.${P}-smith .card > .hover-wrap > .info-btn{grid-column:3;grid-row:1/span 2;position:static!important;width:26px!important;height:26px!important;margin:0!important;transform:none!important;}
+body.${P}-smith .card > :is(.legendary-badge,.mythical-badge,.sparkles){display:none!important;}
+body.${P}-smith .card > .result-name{grid-column:2;grid-row:1;margin:0!important;font-size:14px!important;line-height:1.25!important;text-align:left!important;}
+body.${P}-smith .card.legendary > .result-name{color:#ffd369!important;}
+body.${P}-smith .card.mythical > .result-name{color:#9be7f5!important;}
+body.${P}-smith .card > :is(.result-attack,.result-defense){grid-column:2;grid-row:2;margin:0!important;font-size:13px!important;white-space:nowrap;justify-self:start;}
+body.${P}-smith .card > .result-attack + .result-defense{margin-left:88px!important;}
+body.${P}-smith .card > .forge{grid-column:4;grid-row:1/span 2;margin:0!important;width:auto!important;}
+body.${P}-smith .card > .forge .forge-btn{width:auto!important;min-height:36px;margin:0!important;padding:6px 12px!important;}
+body.${P}-smith .card > .reqs{grid-column:1/-1;grid-row:3;justify-content:flex-start!important;gap:4px 10px!important;margin:4px 0 0!important;}
+body.${P}-smith .reqs .req{flex-direction:row!important;align-items:center!important;gap:4px!important;width:auto!important;margin:0!important;}
+body.${P}-smith .reqs .req img{width:26px!important;height:26px!important;margin:0!important;border-radius:5px!important;}
+body.${P}-smith .reqs .qty{margin:0!important;font-size:12px!important;font-variant-numeric:tabular-nums;}
+/* Merchant: one row per item; amount and Buy on the right. Gem packs: one line and two small buttons. */
+body.${P}-shop .topbar-actions{gap:10px!important;}
+body.${P}-shop h1{margin:0!important;white-space:nowrap;}
+body.${P}-shop .topbar-actions .muted{font-size:13px;line-height:1.35;}
+body.${P}-shop .panel h2{font-size:17px!important;margin:0!important;}
+body.${P}-shop .curr-badge{padding:3px 10px!important;font-size:13px!important;}
+body.${P}-shop .panel > .grid{gap:6px!important;margin-top:8px!important;grid-template-columns:minmax(0,1fr)!important;}
+body.${P}-shop .panel > .grid > .card{display:grid!important;grid-template-columns:48px minmax(0,1fr)!important;align-items:center!important;gap:10px!important;padding:6px 8px!important;min-height:0!important;}
+body.${P}-shop .card .thumb{width:48px!important;height:48px!important;min-width:0!important;}
+body.${P}-shop .card .thumb img{width:100%!important;height:100%!important;}
+body.${P}-shop .card .info{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px!important;min-width:0;}
+body.${P}-shop .card .info > .row{margin:0!important;}
+body.${P}-shop .card .info > .row:first-child{grid-column:1/-1;flex-wrap:nowrap!important;}
+body.${P}-shop .card .name{font-size:14px!important;line-height:1.25;min-width:0;}
+body.${P}-shop .card .chip{font-size:10px!important;padding:1px 6px!important;}
+body.${P}-shop .card .info-btn{width:26px!important;height:26px!important;}
+body.${P}-shop .card .info > .row:nth-child(2){flex-direction:column!important;align-items:flex-start!important;gap:0!important;font-size:13px;line-height:1.35;}
+body.${P}-shop .card .info > .row:nth-child(2) > *{font-size:13px!important;}
+body.${P}-shop .card .actions{display:flex!important;flex-direction:row!important;align-items:center;gap:6px!important;margin:0!important;}
+body.${P}-shop .card .qty-wrap{padding:0!important;gap:0!important;width:auto!important;margin:0!important;}
+body.${P}-shop .card .qty-btn{width:32px!important;height:34px!important;}
+body.${P}-shop .card .qty-input{width:34px!important;min-width:0!important;padding:0!important;}
+body.${P}-shop .card .buy-btn{width:auto!important;min-height:36px;margin:0!important;padding:4px 14px!important;}
+body.${P}-shop .gems-shop{width:100%;padding:0!important;}
+body.${P}-shop .gems-shop .shop-icon{display:none!important;}
+body.${P}-shop .gems-shop .shop-header{margin:0 0 8px!important;}
+body.${P}-shop .gems-shop .subtext{font-size:13px!important;line-height:1.35!important;margin:2px 0 0!important;}
+body.${P}-shop .packs-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+body.${P}-shop .pack-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px!important;padding:8px 10px!important;min-height:0!important;}
+body.${P}-shop .pack-card > .badge{position:static!important;justify-self:start;font-size:11px!important;}
+body.${P}-shop .pack-card > .pack-meta{display:flex!important;align-items:baseline;gap:12px!important;margin:0!important;}
+body.${P}-shop .pack-meta :is(.pack-gems,.pack-price){font-size:15px!important;}
+body.${P}-shop .pack-card > .pack-cta-row{grid-column:1/-1;display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important;margin:0!important;}
+body.${P}-shop .pack-cta{min-height:36px!important;padding:4px 8px!important;font-size:12px!important;line-height:1.25!important;margin:0!important;}
+/* Power Crystals: each equipment slot is one row with its four crystal places under it. */
+body.${P}-crys .page-wrap{padding:8px 10px!important;}
+body.${P}-crys .top-actions{margin:0 0 6px!important;gap:6px!important;}
+body.${P}-crys .top-actions .btn{min-height:32px!important;padding:5px 10px!important;font-size:13px!important;}
+body.${P}-crys .hero{padding:10px 12px!important;gap:8px!important;margin:0 0 8px!important;}
+body.${P}-crys :is(.hero,.panel-head) p{font-size:13px!important;line-height:1.35!important;margin:2px 0 0!important;}
+body.${P}-crys .hero-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important;width:100%;}
+body.${P}-crys .hero-chip{min-width:0!important;padding:5px 6px!important;}
+body.${P}-crys .hero-chip .n{font-size:14px!important;line-height:1.3!important;margin:0!important;}
+body.${P}-crys .hero-chip .l{font-size:11px!important;}
+body.${P}-crys .notice{padding:6px 10px!important;margin:0 0 8px!important;font-size:13px!important;line-height:1.35!important;gap:8px!important;}
+body.${P}-crys .panel-head{margin:0 0 8px!important;padding:0!important;}
+body.${P}-crys .panel-head h2{font-size:17px!important;margin:0!important;}
+body.${P}-crys .socket-sets{margin-top:6px!important;gap:6px!important;}
+body.${P}-crys .socket-sets .btn{min-height:36px!important;padding:5px 12px!important;font-size:14px!important;}
+body.${P}-crys .equipment-grid{gap:6px!important;grid-template-columns:minmax(0,1fr)!important;}
+body.${P}-crys .equipment-card{display:grid!important;grid-template-columns:52px minmax(0,1fr)!important;align-items:center;gap:4px 10px!important;padding:8px!important;min-height:0!important;border-radius:12px!important;}
+body.${P}-crys .equip-left{display:contents!important;}
+body.${P}-crys .art-button{grid-column:1;grid-row:1;width:52px!important;height:52px!important;padding:0!important;}
+body.${P}-crys :is(.art-button .art-frame,.art-button img){width:52px!important;height:52px!important;min-height:0!important;border-radius:8px!important;padding:0!important;margin:0!important;}
+body.${P}-crys .legend-ribbon{display:none!important;}
+body.${P}-crys .equipment-card.legendary strong{color:#ffd369;}
+body.${P}-crys .equipment-card > div:last-child{grid-column:2;grid-row:1;min-width:0;font-size:14px;line-height:1.35;}
+body.${P}-crys .equipment-card > div:last-child :is(strong,small){font-size:13px!important;}
+body.${P}-crys .stat-pills{display:inline-flex!important;gap:6px!important;margin:0 0 0 6px!important;}
+body.${P}-crys .stat-pills .pill{padding:0!important;border:0!important;background:none!important;font-size:12px!important;color:#b9bfda;}
+body.${P}-crys .slot-row{grid-column:1/-1;grid-row:2;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px!important;width:100%!important;margin:0!important;}
+body.${P}-crys .slot-btn{width:auto!important;height:38px!important;min-width:0!important;}
+body.${P}-crys .slot-btn img{height:32px!important;width:auto!important;max-width:100%;object-fit:contain;}
+body.${P}-crys .linked-thumb-row{display:none!important;}
+body.${P}-crys :is(.crystal-grid,.inactive-grid){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;}
+body.${P}-crys .crystal-card{padding:6px!important;min-width:0!important;gap:4px!important;}
+body.${P}-crys .crystal-image{width:64px!important;height:64px!important;min-height:0!important;margin:0 auto!important;padding:0!important;}
+body.${P}-crys .crystal-image img{width:64px!important;height:64px!important;}
+body.${P}-crys .crystal-card .star-badge{top:auto!important;bottom:0!important;padding:0 5px!important;font-size:10px!important;line-height:1.5!important;}
+body.${P}-crys .crystal-card .qty-chip{min-height:0!important;margin:0 auto!important;padding:1px 8px!important;font-size:12px!important;}
+body.${P}-crys .crystal-card .level-line span{font-size:12px!important;}
+body.${P}-crys .crystal-card .level-line{font-size:12px!important;margin:2px 0!important;flex-wrap:wrap;justify-content:center;gap:0 6px!important;}
+body.${P}-crys .crystal-card .btn{min-height:32px!important;padding:4px 6px!important;font-size:12px!important;}
+body.${P}-crys .crystal-card .card-actions{gap:4px!important;margin:0!important;}
+/* PvP season and Adventurer's Guild: same skeleton (picture strips, sections, pills). */
+body.${P}-hub .page-wrap{padding:6px 10px!important;box-sizing:border-box!important;}
+body.${P}-hub .page-inner{width:100%!important;max-width:none!important;padding:0!important;margin:0!important;}
+body.${P}-hub .back-row{margin:0 0 6px!important;}
+body.${P}-hub .back-btn{padding:5px 12px!important;font-size:13px!important;}
+body.${P}-hub .panel--banner{padding:0!important;min-height:0!important;height:auto!important;overflow:hidden;}
+body.${P}-hub :is(.banner-img,.section-banner-img,.party-card-image){display:block;width:100%!important;height:64px!important;min-height:0!important;max-height:none!important;object-fit:cover!important;}
+body.${P}-hub .section-banner{margin:0 0 8px!important;height:64px!important;min-height:0!important;overflow:hidden;}
+body.${P}-hub .banner{padding:10px 12px!important;margin:0 0 8px!important;border-radius:12px!important;}
+body.${P}-hub .banner-content{gap:8px!important;}
+body.${P}-hub .banner-label{display:none!important;}
+body.${P}-hub .banner-title{margin:0 0 4px!important;}
+body.${P}-hub :is(.banner-subtitle,.section-subtitle,.section-note,.quest-rule){font-size:13px!important;line-height:1.4!important;}
+body.${P}-hub .banner-subtitle{margin:0 0 6px!important;}
+body.${P}-hub :is(.banner-pill-row,.section-stat-row){gap:4px!important;margin-top:4px!important;}
+body.${P}-hub :is(.banner-pill,.info-pill){padding:3px 8px!important;}
+body.${P}-hub .banner-content > *{min-width:0;max-width:100%;}
+body.${P}-hub .banner-badge{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;padding:8px 10px!important;gap:2px!important;border-radius:10px!important;}
+body.${P}-hub .banner-badge-value{font-size:14px!important;}
+body.${P}-hub .banner-badge-note{font-size:13px!important;line-height:1.4!important;}
+body.${P}-hub .section{padding:10px 12px!important;margin:0 0 8px!important;border-radius:12px!important;}
+body.${P}-hub .section-header{gap:8px!important;margin:0 0 6px!important;}
+body.${P}-hub .grid,body.${P}-hub .grid-col{gap:0!important;}
+body.${P}-hub .quest-rule{padding:6px 10px!important;margin:4px 0!important;}
+/* PvP */
+body.${P}-pvp :is(.action-btn,.section-btn,.danger-btn,.reward-trigger){padding:8px 12px!important;font-size:12px!important;letter-spacing:.02em!important;}
+body.${P}-pvp .reward-trigger-row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important;margin-top:8px!important;}
+body.${P}-pvp .reward-trigger{min-width:0!important;width:auto!important;white-space:normal!important;line-height:1.25!important;padding:6px 4px!important;font-size:11px!important;border-radius:10px!important;text-align:center;}
+body.${P}-pvp .button-row{gap:6px!important;margin-top:8px!important;}
+body.${P}-pvp .party-card{padding:8px!important;gap:8px!important;}
+body.${P}-pvp .party-name{font-size:16px!important;}
+body.${P}-pvp .shop-list{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+body.${P}-pvp .shop-card{display:grid!important;grid-template-columns:44px minmax(0,1fr)!important;align-items:center;gap:10px!important;padding:6px 8px!important;}
+body.${P}-pvp :is(.shop-thumb-wrap,.shop-thumb){width:44px!important;height:44px!important;min-height:0!important;margin:0!important;}
+body.${P}-pvp .shop-main{display:grid!important;grid-template-columns:minmax(0,1fr) 26px auto!important;align-items:center;gap:0 8px!important;min-width:0;}
+body.${P}-pvp .shop-main > *{grid-column:1;margin:0!important;min-height:0!important;text-align:left!important;}
+body.${P}-pvp .shop-name{font-size:14px!important;line-height:1.25!important;height:auto!important;}
+body.${P}-pvp .shop-card{position:relative;}
+body.${P}-pvp .shop-thumb-wrap{position:static!important;}
+body.${P}-pvp .shop-info-btn{position:absolute!important;top:50%!important;right:122px!important;bottom:auto!important;left:auto!important;margin-top:-13px!important;}
+body.${P}-pvp .shop-main > .shop-buy-row{grid-column:3;grid-row:1/span 3;width:106px!important;display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-end;gap:4px!important;}
+body.${P}-pvp .shop-buy-row > *{flex:0 0 auto!important;min-width:0!important;box-sizing:border-box;}
+body.${P}-pvp .shop-buy-row > input{width:46px!important;height:34px!important;padding:2px 6px!important;}
+body.${P}-pvp .shop-buy-row > button{width:56px!important;height:34px!important;padding:2px!important;}
+body.${P}-pvp .leaderboard-list{gap:4px!important;}
+body.${P}-pvp .leader-card{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;padding:5px 8px!important;gap:8px!important;border-radius:10px!important;}
+body.${P}-pvp .leader-left{gap:8px!important;min-width:0;}
+body.${P}-pvp .leader-avatar{width:32px!important;height:32px!important;}
+body.${P}-pvp .leader-score{width:auto!important;padding:2px 8px!important;font-size:13px!important;flex:none;}
+body.${P}-pvp .leader-card > .info-pill{flex:none;}
+body.${P}-pvp .rank-chip{height:auto!important;min-height:0!important;min-width:30px!important;padding:2px 4px!important;font-size:12px!important;}
+body.${P}-pvp .leader-name{font-size:14px!important;line-height:1.3!important;}
+body.${P}-pvp .leader-meta-line{font-size:12px!important;line-height:1.3!important;margin:0!important;}
+body.${P}-pvp .member-list{gap:4px!important;}
+body.${P}-pvp .member-card{padding:5px 8px!important;border-radius:10px!important;}
+body.${P}-pvp .member-main{gap:8px!important;}
+body.${P}-pvp .member-main .avatar{width:36px!important;height:36px!important;}
+body.${P}-pvp :is(.member-name,.member-meta-line){font-size:13px!important;line-height:1.35!important;margin:0!important;}
+body.${P}-pvp .pattern-mode-card{padding:8px 10px!important;}
+body.${P}-pvp .strategy-tabs{gap:6px!important;}
+body.${P}-pvp .strategy-tabs button{padding:6px 4px!important;}
+body.${P}-pvp .pattern-settings-grid{gap:6px!important;}
+body.${P}-pvp .priority-box{padding:8px!important;margin:6px 0!important;}
+body.${P}-pvp .pattern-grid{gap:4px!important;}
+body.${P}-pvp .pattern-row{display:grid!important;grid-template-columns:44px minmax(0,1fr) 84px!important;align-items:center;gap:8px!important;padding:4px 8px!important;}
+body.${P}-pvp .pattern-rank{font-size:12px!important;}
+body.${P}-pvp .pattern-check{font-size:11px!important;line-height:1.2!important;gap:5px!important;margin:0!important;}
+body.${P}-pvp .pattern-check input{flex:none;}
+body.${P}-pvp .pattern-mode-card select{min-height:36px!important;padding:6px 8px!important;}
+body.${P}-pvp .ram-grid{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+body.${P}-pvp .ram-piece{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px!important;padding:8px!important;}
+body.${P}-pvp .ram-piece > :is(img,.ram-art){grid-column:1;grid-row:1/span 4;}
+body.${P}-pvp .ram-piece img{width:52px!important;height:52px!important;aspect-ratio:auto!important;}
+body.${P}-pvp .ram-art{display:flex!important;flex-direction:column;gap:4px!important;}
+body.${P}-pvp .ram-art > span,body.${P}-pvp .ram-alt > span{display:none!important;}
+body.${P}-pvp .ram-piece > :is(strong,small){grid-column:2;font-size:13px!important;line-height:1.35!important;margin:0!important;}
+body.${P}-pvp .ram-piece > strong{font-size:14px!important;}
+body.${P}-pvp .ram-piece > form{grid-column:1/-1;display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px!important;margin:6px 0 0!important;}
+body.${P}-pvp .ram-piece > form > small{font-size:12px!important;line-height:1.35!important;}
+/* PvP popups: rewards two per row, achievements tighter. */
+body.${P}-pvp .rewardModal{padding:8px!important;}
+body.${P}-pvp .rewardHead,body.${P}-pvp .achievementModalHead{padding:8px 12px!important;}
+body.${P}-pvp .rewardBody{padding:8px!important;}
+body.${P}-pvp .rewardLine{padding:8px!important;margin:0 0 6px!important;font-size:13px;line-height:1.4;}
+body.${P}-pvp .rewardGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;}
+body.${P}-pvp .rewardCard{padding:4px 6px!important;gap:8px!important;align-items:center!important;min-width:0;}
+body.${P}-pvp .rewardCard img{width:32px!important;height:32px!important;}
+body.${P}-pvp .rewardCard :is(div,strong){font-size:13px!important;line-height:1.3!important;min-width:0;}
+body.${P}-pvp .achievementModalBody{padding:8px!important;}
+body.${P}-pvp .achievementTabs{gap:6px!important;}
+body.${P}-pvp .achievement-grid{gap:6px!important;}
+body.${P}-pvp .achievement-card{padding:8px 10px!important;border-radius:10px!important;}
+body.${P}-pvp .achievement-title{font-size:14px!important;}
+body.${P}-pvp .achievement-desc{font-size:12px!important;margin:0!important;}
+body.${P}-pvp .achievement-tier{font-size:10px!important;padding:2px 8px!important;}
+body.${P}-pvp .achievement-progress-line{margin-top:2px!important;font-size:12px!important;}
+body.${P}-pvp .achievement-bar{height:5px!important;margin:2px 0!important;}
+body.${P}-pvp .achievement-actions{margin-top:4px!important;}
+/* Adventurer's Guild: a quest is its title, objective and reward; tap for the story. Shop and ranks: short rows. */
+body.${P}-adv .quests-header{gap:4px!important;margin:0 0 6px!important;}
+body.${P}-adv .quests-header-text{width:100%!important;max-width:none!important;}
+body.${P}-adv :is(.quest-row,.adv-shop-row){padding:7px 10px!important;gap:3px!important;}
+body.${P}-adv .${P}-card{cursor:pointer;}
+body.${P}-adv .quest-main-title{font-size:14px!important;margin:0!important;line-height:1.35;}
+body.${P}-adv .quest-main-title::before{content:"▸";display:inline-block;width:14px;font-size:12px;opacity:.6;}
+body.${P}-adv .${P}-open .quest-main-title::before{content:"▾";}
+body.${P}-adv .${P}-card:not(.${P}-open) :is(.quest-main-desc,.quest-tags,.adv-shop-item-desc,.adv-shop-tags){display:none!important;}
+body.${P}-adv .quest-main-desc{margin:2px 0 4px!important;}
+body.${P}-adv .quest-requirements{border:0!important;background:none!important;padding:0!important;margin:0!important;gap:6px!important;}
+body.${P}-adv .quest-req-label{display:none!important;}
+body.${P}-adv .quest-req-text{font-size:13px!important;line-height:1.35!important;}
+body.${P}-adv .quest-side{display:flex!important;align-items:center;justify-content:space-between;gap:8px!important;text-align:left!important;}
+body.${P}-adv .quest-reward-label{display:none!important;}
+body.${P}-adv .quest-reward{font-size:13px!important;margin:0!important;}
+body.${P}-adv .quest-cooldown-box{display:flex!important;align-items:center;gap:6px;width:auto!important;padding:2px 8px!important;margin:0!important;flex:none;}
+body.${P}-adv .quest-cooldown-label{font-size:0!important;margin:0!important;}
+body.${P}-adv .quest-cooldown-label::before{content:"⏳";font-size:12px;}
+body.${P}-adv .quest-cooldown-timer{font-size:13px!important;line-height:1.4!important;margin:0!important;}
+body.${P}-adv .quest-side button{min-height:32px!important;padding:4px 12px!important;margin:0!important;flex:none;}
+body.${P}-adv .adv-shop-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;}
+body.${P}-adv .adv-shop-stats{margin:2px 0 0!important;}
+body.${P}-adv .adv-shop-side{text-align:right!important;}
+body.${P}-adv :is(.adv-shop-price,.adv-shop-limit){font-size:12px!important;margin:0 0 2px!important;}
+body.${P}-adv .rank-row{display:grid!important;grid-template-columns:72px minmax(0,1fr)!important;gap:8px!important;padding:5px 10px!important;align-items:center;}
+body.${P}-adv .rank-desc{font-size:12px!important;line-height:1.35!important;margin:0!important;}
+body.${P}-adv .leaderboard-table :is(th,td){padding:4px 6px!important;}
+/* Battle Pass: short header, smaller reward tiles. */
+body.${P}-bp .bp-hero{min-height:0!important;height:auto!important;padding:0!important;margin:0 0 8px!important;}
+body.${P}-bp .bp-hero__content{position:relative!important;inset:auto!important;transform:none!important;padding:8px 12px!important;}
+body.${P}-bp h1{font-size:18px!important;margin:0!important;}
+body.${P}-bp .bp-hero p{font-size:13px!important;margin:2px 0 6px!important;}
+body.${P}-bp .hero-row{gap:6px!important;margin:0!important;}
+body.${P}-bp .btn-ghost{padding:5px 10px!important;font-size:13px!important;}
+body.${P}-bp .wrap{padding:8px 10px!important;}
+body.${P}-bp .wrap > .card{padding:10px 12px!important;margin:0 0 8px!important;}
+body.${P}-bp .title{font-size:17px!important;}
+body.${P}-bp .bp-scroll{gap:6px!important;}
+body.${P}-bp .level-card{padding:6px!important;min-width:84px!important;width:84px!important;box-sizing:border-box!important;}
+body.${P}-bp .level-card .lvl-top{gap:3px!important;margin:0 0 4px!important;}
+body.${P}-bp .level-card .lvl-badge{font-size:10px!important;padding:1px 4px!important;}
+body.${P}-bp .level-card :is(.item-tile,.item-tile img){width:52px!important;height:52px!important;min-width:0!important;margin:0 auto!important;}
+body.${P}-bp .level-card .item-qty{font-size:11px!important;padding:1px 4px!important;}
+body.${P}-bp .level-card .scroll-arrow[disabled]{display:none!important;}
+body.${P}-bp .level-card .claim-area{margin-top:4px!important;}
+body.${P}-bp .claimed-tag{font-size:11px!important;padding:2px 4px!important;}
+/* Player profile */
+body.${P}-prof .player-profile-head{gap:12px!important;align-items:flex-start!important;}
+body.${P}-prof .player-profile-head .avatar{width:64px!important;height:64px!important;flex:none!important;}
+body.${P}-prof .player-profile-head .avatar img{width:100%!important;height:100%!important;}
+body.${P}-prof .player-profile-head h1{margin:0!important;}
+body.${P}-prof .player-profile-head .muted{font-size:13px;}
+body.${P}-prof :is(.profile-guild,.profile-stats){margin-top:4px!important;gap:4px!important;}
+body.${P}-prof .profile-pill{padding:3px 8px!important;font-size:12px!important;}
+body.${P}-prof .sec-title{font-size:16px!important;}
+body.${P}-prof .${P}-sec-head > .toggle{display:none!important;}
+body.${P}-prof .titles-grid .muted{font-size:13px;grid-column:1/-1;}
+body.${P}-prof .panel.section > .grid{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;}
+body.${P}-prof .grid > .card{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;align-items:center!important;gap:10px!important;padding:5px 8px!important;min-height:0!important;}
+body.${P}-prof .grid > .card :is(.thumb,.thumb img){width:40px!important;height:40px!important;min-width:0!important;}
+body.${P}-prof .grid > .card .row{gap:2px 8px!important;margin:0!important;}
+body.${P}-prof .grid > .card .name{font-size:14px!important;line-height:1.25;}
+body.${P}-prof .grid > .card :is(.stat,.rarity-pill,.rarity){font-size:12px!important;padding:1px 6px!important;}
+body.${P}-prof .grid > .card .desc{font-size:12px!important;line-height:1.35!important;margin:1px 0 0!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+/* Guild Directory */
+body.${P}-gdir .guild-directory{padding:8px 10px!important;}
+body.${P}-gdir .gd-hero{padding:0 0 8px!important;margin:0 0 8px!important;gap:6px!important;}
+body.${P}-gdir .gd-hero .gd-kicker,body.${P}-gdir .gd-hero > .gd-button{display:none!important;}
+body.${P}-gdir .gd-hero p{font-size:13px!important;line-height:1.35!important;margin:0!important;}
+body.${P}-gdir .gd-membership{display:flex!important;flex-direction:row!important;align-items:center!important;padding:8px 12px!important;margin:0 0 8px!important;gap:10px!important;}
+body.${P}-gdir .gd-membership > div{flex:1;min-width:0;}
+body.${P}-gdir .gd-membership p{display:none!important;}
+body.${P}-gdir .gd-membership strong{font-size:14px!important;margin:0!important;}
+body.${P}-gdir .gd-button{min-height:36px!important;padding:5px 12px!important;}
+body.${P}-gdir .gd-toolbar{padding:0!important;margin:0 0 8px!important;gap:6px!important;}
+body.${P}-gdir .gd-toolbar label{display:none!important;}
+body.${P}-gdir .gd-toolbar :is(input,select){min-height:38px!important;height:38px!important;padding:4px 10px!important;margin:0!important;}
+body.${P}-gdir .gd-results{margin:0 0 6px!important;padding:0!important;}
+body.${P}-gdir .gd-results p{margin:0!important;}
+body.${P}-gdir .gd-grid{gap:6px!important;}
+body.${P}-gdir .gd-card{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:0 10px!important;padding:8px 10px!important;min-height:0!important;}
+body.${P}-gdir .gd-card-head{display:contents!important;}
+body.${P}-gdir .gd-emblem{grid-column:1;grid-row:1/span 2;width:40px!important;height:40px!important;margin:0!important;}
+body.${P}-gdir .gd-badge{white-space:nowrap;width:max-content!important;max-width:none!important;grid-column:3;grid-row:1;justify-self:end;margin:0!important;padding:1px 7px!important;font-size:10px!important;}
+body.${P}-gdir .gd-tag{grid-column:2;grid-row:1;margin:0!important;font-size:11px!important;}
+body.${P}-gdir .gd-card h2{grid-column:2;grid-row:2;margin:0!important;font-size:15px!important;line-height:1.25!important;min-width:0;}
+body.${P}-gdir .gd-card h2 a{font-size:15px!important;}
+body.${P}-gdir .gd-card-description{grid-column:1/-1;grid-row:3;margin:4px 0 0!important;font-size:13px!important;line-height:1.35!important;min-height:0!important;height:auto!important;-webkit-line-clamp:2!important;}
+body.${P}-gdir .gd-capacity{grid-column:1/-1;grid-row:4;margin:4px 0 0!important;padding:0!important;display:flex!important;align-items:center;gap:10px;font-size:12px;}
+body.${P}-gdir .gd-capacity > span{white-space:nowrap;}
+body.${P}-gdir .gd-capacity > div{flex:1;margin:0!important;}
+body.${P}-gdir .gd-card-link{grid-column:3;grid-row:2;width:auto!important;min-height:30px!important;margin:2px 0 0!important;padding:3px 10px!important;font-size:0!important;}
+body.${P}-gdir .gd-card-link::after{content:"View";font-size:13px;}
+/* Home: page title and "Active players today" on one line each. */
+body.${P}-dash .container > h1{font-size:22px!important;margin:6px 0!important;}
+body.${P}-dash .active-players-today{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;padding:6px 12px!important;margin:0 0 8px!important;min-height:0!important;}
+body.${P}-dash .active-players-today-note{display:none!important;}
+body.${P}-dash .active-players-today-label{font-size:13px!important;}
+body.${P}-dash .active-players-today-count{font-size:18px!important;line-height:1.3!important;}
+body.${P}-bmer .storePanel > img.banner{height:44px!important;margin:6px 0!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .topbar{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:6px 0!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .topbar .title{font-size:22px!important;line-height:1.2!important;margin:0!important;}
+body:is(.${P}-bmer,.${P}-forge) .topbar-ctl{width:auto!important;flex:none!important;}
+body.${P}-bmer .storeHead{gap:6px!important;margin:0!important;}
+body.${P}-bmer .storeDesc{font-size:13px!important;line-height:1.4!important;margin:2px 0 0!important;}
+body.${P}-bmer .currencyBox{padding:4px 10px!important;margin:0!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .grid{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;margin:6px 0 0!important;}
+body:is(.${P}-bmer,.${P}-forge) .cardWrap{display:block!important;margin:0!important;min-height:0!important;}
+body.${P}-bmer .cardWrap > .card{margin:0!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:center!important;gap:4px 8px!important;height:auto!important;min-height:0!important;padding:6px 8px!important;}
+body.${P}-bmer .card > .row{flex:1 1 0!important;min-width:0!important;gap:10px!important;align-items:center!important;margin:0!important;}
+body.${P}-bmer .card > .row > div{min-width:0;font-size:13px;line-height:1.35;}
+body.${P}-bmer .card .img{width:44px!important;height:44px!important;flex:none!important;}
+body.${P}-bmer .card > .row > div > *{margin:0!important;}
+body.${P}-bmer .card > .actions{flex:none!important;width:auto!important;margin:0!important;padding:0!important;gap:6px!important;flex-wrap:nowrap!important;}
+body.${P}-bmer .card .qty{width:46px!important;min-width:0!important;height:34px!important;padding:2px 6px!important;box-sizing:border-box!important;}
+body.${P}-bmer .card .buy{width:58px!important;min-width:0!important;height:34px!important;padding:2px!important;}
+body.${P}-bmer .card > .hint{flex:1 1 100%;margin:0!important;}
+body.${P}-decr .note{font-size:13px!important;line-height:1.4!important;margin:0 0 6px!important;}
+body.${P}-decr .grid > .card{display:grid!important;grid-template-columns:48px minmax(0,1fr) auto!important;align-items:center!important;gap:0 10px!important;padding:6px 8px!important;min-height:0!important;text-align:left!important;}
+body.${P}-decr .card > *{grid-column:1/-1;margin:0!important;text-align:left!important;font-size:12px;}
+body.${P}-decr .card > .img{grid-column:1;grid-row:1/span 3;width:48px!important;height:48px!important;}
+body.${P}-decr .card > .name{grid-column:2;grid-row:1;font-size:14px!important;line-height:1.3;text-align:left!important;}
+body.${P}-decr .card.legendary > .name{color:#ffd45e;}
+body.${P}-decr .card > .legendary-badge{display:none!important;}
+body.${P}-decr .card > :is(.meta,.qty){grid-column:2;font-size:12px!important;line-height:1.35!important;text-align:left!important;}
+body.${P}-decr .card > .actions{grid-column:3;grid-row:1/span 3;width:auto!important;display:flex!important;gap:6px!important;padding:0!important;}
+body.${P}-decr .card .select{width:56px!important;flex:none!important;height:34px!important;padding:2px 4px!important;}
+body.${P}-decr .card .decraft-btn{width:auto!important;flex:none!important;height:34px!important;padding:2px 12px!important;}
+body.${P}-forge .cardWrap > .badge{display:none!important;}
+body.${P}-forge .cardWrap > .card{display:grid!important;grid-template-columns:48px minmax(0,1fr) auto!important;align-items:center!important;align-content:start!important;gap:2px 10px!important;padding:8px 10px!important;width:auto!important;height:auto!important;min-height:0!important;text-align:left!important;}
+body.${P}-forge .card > *{grid-column:2/-1;margin:0!important;min-width:0;min-height:0!important;}
+body.${P}-forge .card > .img{grid-column:1!important;grid-row:1/span 3;width:48px!important;height:48px!important;align-self:start;}
+body.${P}-forge .card > .name{font-size:14px!important;line-height:1.3!important;text-align:left!important;}
+body.${P}-forge .card.legendaryGlow > .name{color:#ffd45e;}
+body.${P}-forge .card.mythicalGlow > .name{color:#8fc0ff;}
+body.${P}-forge .card > :is(.stats,.power,.hint,.muted){font-size:12px!important;line-height:1.4!important;text-align:left!important;}
+body.${P}-forge .card > :is(.next,.matRow){grid-column:1/-1!important;}
+body.${P}-forge .card > .next{display:flex!important;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:4px 8px!important;margin:4px 0 0!important;}
+body.${P}-forge .card .nextTitle{margin:0!important;font-size:12px!important;}
+body.${P}-forge .card .nextStats{margin:0!important;gap:4px!important;flex-wrap:wrap;}
+body.${P}-forge .card .delta{padding:1px 6px!important;font-size:12px!important;}
+body.${P}-forge .card > .matRow{display:flex!important;justify-content:flex-start!important;gap:4px 10px!important;margin:4px 0 0!important;}
+body.${P}-forge .card .mat{display:flex!important;flex-direction:row!important;align-items:center;gap:4px!important;width:auto!important;}
+body.${P}-forge .card .mat img{width:28px!important;height:28px!important;}
+body.${P}-forge .card .mat .qty{margin:0!important;font-size:12px!important;}
+body.${P}-forge .card > .gold{grid-column:1/span 2!important;font-size:13px!important;text-align:left!important;}
+body.${P}-forge .card > .actions{grid-column:3!important;width:auto!important;padding:0!important;}
+body.${P}-forge .card > .actions:not(.gold + .actions){grid-column:1/-1!important;}
+body.${P}-forge .card .upgrade{width:auto!important;min-height:34px!important;padding:4px 14px!important;}
+/* Relics */
+body.${P}-relic .relic-hero{padding:10px 12px!important;margin:0 0 8px!important;min-height:0!important;}
+body.${P}-relic .relic-hero-top{margin:0!important;min-height:0!important;}
+body.${P}-relic .relic-hero .relic-kicker{display:none!important;}
+body.${P}-relic .relic-hero p{font-size:13px!important;line-height:1.4!important;margin:0!important;}
+body.${P}-relic .relic-summary{padding:8px 12px!important;margin:0 0 8px!important;}
+body.${P}-relic .summary-head{margin:0!important;}
+body.${P}-relic .summary-head strong{font-size:14px!important;}
+body.${P}-relic .summary-grid{margin:4px 0!important;gap:4px!important;}
+body.${P}-relic .summary-empty{padding:0!important;font-size:13px!important;}
+body.${P}-relic .summary-foot{margin:0!important;}
+body.${P}-relic .collection-row{margin:0 0 8px!important;}
+body.${P}-relic .collection-spine{padding:8px 12px!important;gap:4px!important;}
+body.${P}-relic .collection-spine > div:first-child > span{display:none!important;}
+body.${P}-relic .collection-spine h2{font-size:17px!important;line-height:1.25!important;margin:0!important;}
+body.${P}-relic .collection-side{gap:10px!important;margin:0!important;}
+body.${P}-relic .collection-progress strong{font-size:13px!important;}
+body.${P}-relic .collection-progress .progress-track{height:4px!important;margin:2px 0!important;}
+body.${P}-relic .collection-progress small{font-size:12px!important;}
+body.${P}-relic .collection-toggle{min-height:34px!important;padding:4px 14px!important;}
+body.${P}-relic .relic-row{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;padding:4px 8px 8px!important;}
+body.${P}-relic .relic-row[hidden]{display:none!important;}
+body.${P}-relic .relic-card{grid-template-columns:40px minmax(0,1fr)!important;align-items:center!important;gap:0 10px!important;padding:5px 8px!important;min-height:0!important;}
+body.${P}-relic .relic-art{width:40px!important;height:40px!important;min-height:0!important;}
+body.${P}-relic .relic-art img{width:36px!important;height:36px!important;max-height:none!important;object-fit:contain!important;}
+body.${P}-relic .relic-info{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;}
+body.${P}-relic .relic-info > *{margin:0!important;}
+body.${P}-relic .relic-info h3{grid-column:1;grid-row:1;font-size:14px!important;line-height:1.3!important;}
+body.${P}-relic .relic-tier{grid-column:2;grid-row:1;font-size:10px!important;}
+body.${P}-relic .relic-lines{grid-column:1;grid-row:2;display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:0 8px!important;}
+body.${P}-relic .relic-lines span{font-size:12px!important;}
+body.${P}-relic .relic-meta{grid-column:2;grid-row:2;justify-self:end;}
+body.${P}-relic .relic-meta span{padding:0 6px!important;font-size:10px!important;}
+/* Weekly Treasury (weekly_deals.php; the page has no top bar) */
+body.${P}-deal .shell{padding:8px!important;width:auto!important;}
+body.${P}-deal .topbar{margin:0 0 6px!important;}
+body.${P}-deal .topbar .back{min-height:36px!important;padding:4px 12px!important;font-size:14px!important;}
+body.${P}-deal .hero{padding:10px 12px!important;margin:0 0 8px!important;min-height:0!important;}
+body.${P}-deal :is(.hero,.section-head) .eyebrow{display:none!important;}
+body.${P}-deal .hero h1{font-size:22px!important;line-height:1.2!important;margin:0!important;}
+body.${P}-deal .hero-copy{font-size:13px!important;line-height:1.4!important;margin:4px 0 6px!important;}
+body.${P}-deal .hero-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;margin:0!important;}
+body.${P}-deal .hero-stat{padding:5px 10px!important;min-height:0!important;}
+body.${P}-deal .hero-stat span{font-size:11px!important;}
+body.${P}-deal .hero-stat strong{font-size:14px!important;margin:0!important;}
+body.${P}-deal .section-head{flex-direction:row!important;align-items:baseline!important;justify-content:space-between!important;margin:8px 0 6px!important;gap:8px!important;}
+body.${P}-deal .section-head h2{font-size:17px!important;margin:0!important;}
+body.${P}-deal .section-head p{font-size:12px!important;margin:0!important;}
+body.${P}-deal .deal-grid{gap:6px!important;}
+body.${P}-deal .deal-card{display:grid!important;grid-template-columns:56px minmax(0,1fr) auto!important;align-items:start;align-content:start;gap:2px 10px!important;padding:8px 10px!important;min-height:0!important;width:auto!important;}
+body.${P}-deal .deal-content{display:contents!important;}
+body.${P}-deal .deal-card :is(.deal-meta,.deal-title,.deal-description,.reward-list,.options,.deal-footer){margin:0!important;}
+body.${P}-deal .deal-art{grid-column:1;grid-row:1/span 2;width:56px!important;height:56px!important;min-height:0!important;aspect-ratio:auto!important;border-radius:8px;overflow:hidden;}
+body.${P}-deal .deal-art::after,body.${P}-deal .deal-art::before{display:none!important;}
+body.${P}-deal .deal-art img{min-height:0!important;position:static!important;display:block;width:100%!important;height:100%!important;object-fit:cover!important;}
+body.${P}-deal .deal-title{grid-column:2;grid-row:1;font-size:15px!important;line-height:1.3!important;min-height:0!important;}
+body.${P}-deal .deal-meta{grid-column:3;grid-row:1/span 2;flex-direction:column!important;align-items:flex-end!important;gap:3px!important;}
+body.${P}-deal .deal-meta .pill{padding:1px 7px!important;font-size:10px!important;min-height:0!important;}
+body.${P}-deal .deal-description{grid-column:2;grid-row:2;font-size:12px!important;line-height:1.35!important;min-height:0!important;}
+body.${P}-deal .deal-content > :is(.reward-list,.options,.deal-footer){grid-column:1/-1;}
+body.${P}-deal .deal-card .reward-list{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:4px!important;}
+body.${P}-deal .deal-card .reward-chip{flex:none!important;width:auto!important;padding:2px 8px 2px 3px!important;gap:5px!important;font-size:12px!important;min-height:0!important;}
+body.${P}-deal .options{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;max-height:none!important;}
+body.${P}-deal .option-inner{height:100%;box-sizing:border-box;padding:6px 8px!important;}
+body.${P}-deal .option-name{font-size:13px!important;line-height:1.3!important;margin:0 0 3px!important;}
+body.${P}-deal .option .reward-chip{border:0!important;background:none!important;padding:0!important;}
+body.${P}-deal .deal-footer{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:4px 0 0!important;border:0!important;}
+body.${P}-deal .deal-footer .price > span{display:none!important;}
+body.${P}-deal .deal-footer .price strong{font-size:15px!important;}
+body.${P}-deal .deal-footer .buy{min-height:36px!important;padding:4px 16px!important;font-size:14px!important;}
+/* Guild page: buildings as short rows. */
+body.${P}-gd-guild .panel table :is(th,td){padding:4px 8px!important;font-size:14px!important;}
+/* World map: smaller pins, so they no longer cover each other's names. */
+body.${P}-map .wrap > h2{font-size:22px!important;margin:4px 0!important;}
+body.${P}-map .intro{font-size:13px!important;line-height:1.4!important;margin:0 0 8px!important;}
+body.${P}-map .pin .icon{width:46px!important;height:46px!important;}
+body.${P}-map .pin{width:auto!important;}
+body.${P}-map .legend{font-size:13px!important;margin-top:6px!important;}
+/* ---------- winter event, "The Winter That Stole Midnight" (event_page.php?event=15) ---------- */
+/* Matched by its own sections (:has), so other events are left alone and content that arrives later is styled too. */
+body.${P}-evt:has(#content > #court) .hero{border-radius:12px 12px 0 0!important;}
+body.${P}-evt:has(#content > #court) main > header{padding:8px 4px!important;}
+body.${P}-evt:has(#content > #court) .hero .copy{padding:56px 14px 10px!important;}
+body.${P}-evt:has(#content > #court) .hero h1{font-size:24px!important;letter-spacing:0!important;margin:2px 0 4px!important;}
+body.${P}-evt:has(#content > #court) .hero .copy p{font-size:13px!important;line-height:1.4!important;margin:0!important;max-width:none!important;}
+body.${P}-evt:has(#content > #court) .over{font-size:10px!important;}
+body.${P}-evt:has(#content > #court) main > nav{padding:0 4px!important;gap:2px!important;justify-content:flex-start!important;}
+body.${P}-evt:has(#content > #court) main > nav :is(a,button){padding:11px 8px!important;font-size:14px!important;}
+body.${P}-evt:has(#content > #court) section{margin-top:8px!important;padding:10px 12px!important;scroll-margin-top:8px;}
+body.${P}-evt:has(#content > #court) section h2{font-size:19px!important;line-height:1.2!important;margin:2px 0 6px!important;}
+body.${P}-evt:has(#content > #court) section h3{font-size:15px!important;margin:4px 0!important;}
+body.${P}-evt:has(#content > #court) section p{font-size:13px!important;line-height:1.4!important;margin:2px 0 8px!important;}
+body.${P}-evt:has(#content > #court) .note{font-size:12px!important;margin:8px 0 0!important;}
+body.${P}-evt:has(#content > #court) #court{padding:0!important;}
+body.${P}-evt:has(#content > #court) #guardian{height:170px!important;aspect-ratio:auto!important;object-fit:cover!important;object-position:50% 35%;}
+body.${P}-evt:has(#content > #court) .build{padding:10px 12px!important;}
+body.${P}-evt:has(#content > #court) .wallet{padding:8px 0!important;}
+body.${P}-evt:has(#content > #court) .wallet img{width:28px!important;height:28px!important;}
+body.${P}-evt:has(#content > #court) .wallet b{font-size:17px!important;line-height:1.1!important;}
+body.${P}-evt:has(#content > #court) .buttons button{min-height:38px;padding:6px 8px!important;}
+body.${P}-evt:has(#content > #court) #scoreline{margin-top:6px!important;}
+/* Bosses: one row each. */
+body.${P}-evt:has(#content > #court) #foes{grid-template-columns:minmax(0,1fr)!important;}
+body.${P}-evt:has(#content > #court) .raid{flex-direction:row!important;align-items:center;border-radius:10px!important;}
+body.${P}-evt:has(#content > #court) .raid .foe{flex:1 1 0!important;min-width:0;min-height:0!important;aspect-ratio:auto!important;display:grid!important;grid-template-columns:48px minmax(0,1fr) auto;align-items:center!important;gap:0 10px;padding:5px 8px!important;}
+body.${P}-evt:has(#content > #court) .foe::before{display:none!important;}
+body.${P}-evt:has(#content > #court) .foe img{position:static!important;grid-column:1;grid-row:1/span 2;width:48px!important;height:48px!important;border-radius:8px;}
+body.${P}-evt:has(#content > #court) .foe b{grid-column:2;grid-row:1;font-size:15px!important;align-self:end;}
+body.${P}-evt:has(#content > #court) .foe small{grid-column:2;grid-row:2;align-self:start;}
+body.${P}-evt:has(#content > #court) .foe span{grid-column:3;grid-row:1/span 2;margin:0!important;padding:2px 6px!important;font-size:10px!important;}
+body.${P}-evt:has(#content > #court) .raid-clock{flex:none;width:92px;padding:4px 6px!important;font-size:12px!important;}
+/* Carousel: ten prizes in two rows of five, the wish buttons between them. */
+body.${P}-evt:has(#content > #court) #parcels{margin:6px 0!important;}
+body.${P}-evt:has(#content > #court) #parcels button{min-width:48px!important;padding:5px 2px!important;gap:2px!important;font-size:13px!important;}
+body.${P}-evt:has(#content > #court) #parcels .icon{width:32px!important;}
+body.${P}-evt:has(#content > #court) #wheel{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important;}
+body.${P}-evt:has(#content > #court) #wheel .hub{grid-area:2/1/3/6!important;padding:6px!important;}
+body.${P}-evt:has(#content > #court) #pityTrack{margin:4px auto 8px!important;}
+body.${P}-evt:has(#content > #court) .hub small{padding-top:4px!important;}
+body.${P}-evt:has(#content > #court) .prize{min-height:0!important;padding:5px 2px!important;gap:3px!important;align-content:start!important;}
+body.${P}-evt:has(#content > #court) .prize .icon{width:34px!important;height:34px!important;}
+body.${P}-evt:has(#content > #court) .prize b{font-size:11px!important;line-height:1.2!important;overflow-wrap:anywhere;}
+body.${P}-evt:has(#content > #court) .prize small{font-size:9px!important;padding:0!important;}
+/* Merchant and foundry: small portrait, the list without its own scroll box. */
+body.${P}-evt:has(#content > #court) .keeper{width:56px!important;margin:0 0 6px 10px!important;border-radius:10px!important;}
+body.${P}-evt:has(#content > #court) #stock{max-height:none!important;overflow:visible!important;padding-right:0!important;}
+body.${P}-evt:has(#content > #court) .offer{padding:4px 0!important;}
+body.${P}-evt:has(#content > #court) .offer .icon{width:34px!important;height:34px!important;}
+body.${P}-evt:has(#content > #court) .offer small{line-height:1.2;}
+/* Battle pass and packs. */
+body.${P}-evt:has(#content > #court) .pass-head{gap:2px 9px!important;}
+body.${P}-evt:has(#content > #court) #pass-claim{margin:0 0 6px!important;padding:7px!important;}
+body.${P}-evt:has(#content > #court) #pass-tracks{margin:6px 0!important;}
+body.${P}-evt:has(#content > #court) #pass-tracks button{padding:5px 3px!important;font-size:14px!important;}
+body.${P}-evt:has(#content > #court) :is(#covenant,#winter-store) small{font-size:12px!important;margin:1px 0 0!important;}
+body.${P}-evt:has(#content > #court) :is(#pass-back,#pass-forward){min-height:36px;padding:4px 14px!important;}
+body.${P}-evt:has(#content > #court) .pass-row > span{margin-top:4px!important;font-size:12px!important;}
+body.${P}-evt:has(#content > #court) .pass-row button{padding:3px 2px!important;gap:2px!important;}
+body.${P}-evt:has(#content > #court) .pass-row .icon{width:26px!important;height:26px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers{gap:6px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers article{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto!important;align-items:center;gap:0 10px!important;padding:6px 10px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers article > h3{grid-column:1;grid-row:1;margin:0!important;}
+body.${P}-evt:has(#content > #court) .pass-offers article > div{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:2px 12px;}
+body.${P}-evt:has(#content > #court) .pass-offers article span{margin:2px 0!important;font-size:13px!important;gap:5px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers .icon{width:26px!important;height:26px!important;}
+body.${P}-evt:has(#content > #court) .pass-offers article > small{grid-column:2;grid-row:1;}
+body.${P}-evt:has(#content > #court) .pass-offers article > button{grid-column:1/-1;grid-row:3;margin:3px 0 0!important;padding:6px!important;min-height:34px;font-size:13px!important;}
+/* Daily login, standings, trophies. */
+body.${P}-evt:has(#content > #court) #days{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;}
+body.${P}-evt:has(#content > #court) #days button{min-height:0!important;padding:5px 2px!important;gap:2px!important;font-size:11px!important;line-height:1.2;align-content:start;}
+body.${P}-evt:has(#content > #court) #days span{font-size:13px!important;}
+body.${P}-evt:has(#content > #court) #days .icon{width:34px!important;height:34px!important;}
+body.${P}-evt:has(#content > #court) .standing{padding:4px 0!important;font-size:13px!important;}
+body.${P}-evt:has(#content > #court) .guild-medal{width:24px!important;height:24px!important;}
+body.${P}-evt:has(#content > #court) .reward-boards{margin-top:8px!important;gap:4px!important;}
+body.${P}-evt:has(#content > #court) .ec-ranking-board{padding:0!important;margin:0!important;}
+body.${P}-evt:has(#content > #court) .ranking-prizes summary{padding:8px 0!important;font-size:15px!important;}
+body.${P}-evt:has(#content > #court) .winter-podium img{width:56px!important;margin-bottom:2px!important;}
+/* Its popups (rules, stages, rewards, carousel prizes). The game sets position:relative on every dialog, which undoes the
+   browser's fixed placement: the popup sat at the top of the page while you were further down. */
+body.${P}-evt dialog#popup:has(> #subject):modal{position:fixed!important;inset:0!important;margin:auto!important;}
+body.${P}-evt dialog#popup:has(> #subject){padding:14px!important;}
+body.${P}-evt dialog#popup:has(> #subject):has(.results){width:min(94vw,440px)!important;max-width:none!important;}
+body.${P}-evt dialog#popup:has(> #subject) > .over{display:block;margin-right:44px;}
+body.${P}-evt dialog#popup:has(> #subject) .results{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;margin:0 0 8px!important;}
+body.${P}-evt dialog#popup:has(> #subject) .results:has(> :nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-evt dialog#popup:has(> #subject) .results > div{display:grid!important;grid-template-columns:auto minmax(0,1fr);justify-items:start!important;align-items:center;gap:0 8px!important;padding:5px 8px!important;text-align:left!important;font-size:13px!important;line-height:1.25;}
+body.${P}-evt dialog#popup:has(> #subject) .results .icon{width:32px!important;height:32px!important;}
+#${P}-skip{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;min-height:44px;padding:10px 22px;border:1px solid #ffdc93;border-radius:22px;background:#132b45;color:#ffdb91;font:bold 14px/1.2 "Trebuchet MS",Verdana,sans-serif;box-shadow:0 4px 18px #000a;}
+#${P}-skip[disabled]{opacity:.6;}
+body.${P}-evt dialog#popup:has(> #subject) > h2{font-size:19px!important;margin:2px 36px 6px 0!important;}
+body.${P}-evt dialog#popup:has(> #subject) h3{font-size:15px!important;margin:8px 0 2px!important;}
+body.${P}-evt dialog#popup:has(> #subject) p{font-size:14px!important;line-height:1.45!important;margin:2px 0 6px!important;}
+/* ---------- guild pages ---------- */
+/* Dungeon hall (guild_dungeon.php): every template and previous instance is one row (64px picture, name, tags,
+   buttons) instead of a 300px square picture each. The long description is hidden (Info has it). */
+body.${P}-gd-hall .wrap > .row:first-child{gap:4px 6px!important;}
+body.${P}-gd-hall .wrap > .row:first-child h2{font-size:18px!important;margin:0!important;flex:1 1 100%;}
+body.${P}-gd-hall .wrap > .row .tag{font-size:12px!important;padding:1px 6px!important;margin:0!important;}
+body.${P}-gd-hall .rules-callout{padding:8px 10px!important;gap:8px!important;}
+body.${P}-gd-hall .rules-icon{font-size:18px!important;}
+body.${P}-gd-hall .rules-title{font-size:14px!important;margin:0 0 2px!important;}
+body.${P}-gd-hall .rules-text{font-size:13px!important;line-height:1.4!important;}
+body.${P}-gd-hall .section-title{margin:12px 0 6px!important;font-size:14px;}
+body.${P}-gd-hall .grid{display:flex!important;flex-direction:column!important;gap:6px!important;}
+body.${P}-gd-hall .grid > .card{display:grid!important;grid-template-columns:64px minmax(0,1fr);align-items:center;column-gap:10px;max-width:none!important;width:100%!important;padding:6px!important;border-radius:12px!important;}
+body.${P}-gd-hall .grid > .card > .banner{width:64px!important;height:64px!important;aspect-ratio:auto!important;border-radius:8px;align-self:start;}
+body.${P}-gd-hall .grid > .card > .body{padding:0!important;min-width:0;}
+body.${P}-gd-hall .card .h{font-size:15px!important;margin:0 0 3px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-gd-hall .card .${P}-gd-desc{display:none!important;}
+body.${P}-gd-hall .card .body > .meta{margin:0 0 2px!important;font-size:13px!important;}
+body.${P}-gd-hall .card .tag{font-size:12px!important;padding:1px 6px!important;margin:0 4px 3px 0!important;}
+body.${P}-gd-hall .card .body > .row{margin-top:2px!important;gap:6px!important;}
+body.${P}-gd-hall .card .btn{display:inline-flex;align-items:center;min-height:34px;padding:5px 12px!important;font-size:14px;}
+body.${P}-gd-hall .card .sel{min-height:34px;font-size:16px;max-width:100%;}
+/* Guild page (guild_dash.php): Open Dungeons as rows (56px picture, name, instance, Enter / Info), plus a link to the
+   dungeon hall with the previous instances (the game's guild page has none); smaller emblem and banner. */
+body.${P}-gd-guild img[alt="Guild Emblem"]{width:64px!important;height:64px!important;}
+body.${P}-gd-guild img[alt="Guild Banner"]{max-height:110px!important;}
+/* 0.4.14: ~64px rows: picture, name over "Instance # · Opened …", Enter / Info at the right of the name (were on a line of
+   their own, ~112px rows). */
+body.${P}-gd-guild .${P}-gd-od{display:grid!important;grid-template-columns:48px minmax(0,1fr) auto;grid-auto-rows:auto;column-gap:10px;row-gap:2px;align-items:center;min-width:0!important;max-width:none!important;flex:1 1 100%!important;padding:6px 8px 6px 6px!important;}
+body.${P}-gd-guild .${P}-gd-od > img{grid-column:1;grid-row:1/span 2;width:48px!important;height:48px!important;aspect-ratio:auto!important;align-self:center;}
+body.${P}-gd-guild .${P}-gd-od > div{grid-column:2;margin:0!important;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3;}
+body.${P}-gd-guild .${P}-gd-od > div:not(.muted):not(:last-child){font-size:14px;}
+body.${P}-gd-guild .${P}-gd-od > div.muted{font-size:12px!important;}
+body.${P}-gd-guild .${P}-gd-od > div:last-child{grid-column:3;grid-row:1/span 2;display:flex!important;flex-wrap:nowrap!important;gap:6px!important;overflow:visible;}
+body.${P}-gd-guild .${P}-gd-od .btn{display:inline-flex;align-items:center;min-height:34px;padding:5px 12px!important;font-size:14px;line-height:1.2;margin:0!important;}
+
+/* ---------- desktop: two per row (the phone's landscape layout), readable widths ---------- */
+body.${P}-dash .hero-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;}
+body.${P}-dash .ny-gems-shop .ny-packs-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
+/* Game Menu: rows of a 44px picture and the name. */
+body.${P}-dash .gates-flex{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px 8px!important;}
+body.${P}-dash .gates-flex .gate-card{display:grid!important;grid-template-columns:44px minmax(0,1fr);align-items:center;}
+body.${P}-dash .gates-flex .gate-card img{width:44px!important;height:44px!important;object-fit:cover;}
+body.${P}-dash .gates-flex .gate-card-name{min-height:0!important;padding:4px 12px!important;font-size:14px!important;text-align:left!important;}
+body.${P}-gates .grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));}
+body.${P}-cards .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
+body.${P}-contest .tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-contest .tile{display:grid!important;grid-template-columns:120px minmax(0,1fr);align-items:center;}
+body.${P}-contest .tile .poster{width:120px!important;height:120px!important;aspect-ratio:auto!important;}
+body.${P}-oly :is(.damon-shop-grid,.brontes-picker-list){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-items .slot-box{width:calc(50% - 3px)!important;}
+body.${P}-smith .recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-shop .panel > .grid,body.${P}-shop .packs-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-crys :is(.equipment-grid,.crystal-grid,.inactive-grid){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-pvp :is(.ram-grid,.member-list,.achievement-grid){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-hub :is(.banner-img,.section-banner-img,.section-banner){height:96px!important;}
+body.${P}-prof .panel.section > .grid,body.${P}-gdir .gd-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .grid,body.${P}-relic .relic-row,body.${P}-deal .deal-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;}
+body.${P}-relic .relic-row[hidden]{display:none!important;}
+body.${P}-deal .deal-card.is-choice{grid-column:1/-1;}
+body.${P}-map .pin .icon{width:60px!important;height:60px!important;}
+body.${P}-evt:has(#content > #court) :is(#foes,.pass-offers){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-evt:has(#content > #court) #days{grid-template-columns:repeat(7,minmax(0,1fr))!important;}
+body.${P}-gd-hall .grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));}
+/* Guild page: the game squeezes the trophies to a sliver between three panels here; two panels per line, trophies on their own. */
+body.${P}-gd-guild .wrap > .row:has(> .guild-trophy-panel){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+body.${P}-gd-guild .wrap > .row:has(> .guild-trophy-panel) > *{max-width:none!important;margin:0!important;}
+
+body.${P}-gates .gate-card .badge{padding:1px 3px!important;font-size:8px!important;}
+body.${P}-hub .page-inner{max-width:1180px!important;margin:0 auto!important;}
+body:is(.${P}-bmer,.${P}-forge) img.banner{display:block!important;width:100%!important;height:110px!important;min-height:0!important;object-fit:cover!important;}
+body.${P}-petp > div:is(:has(> a[href*="team="]),:has(> a[href*="qset="])){max-width:1000px;margin:6px auto 0!important;flex-wrap:wrap!important;justify-content:center!important;}
+
+body.${P}-dash .hero-grid .event-badge{font-size:8px!important;padding:1px 3px!important;letter-spacing:0!important;}
+body.${P}-relic .relic-hero h1,body.${P}-gdir .gd-hero h1{font-size:26px!important;line-height:1.2!important;margin:4px 0!important;}
+body.${P}-deal .shell{max-width:1180px!important;margin:0 auto!important;}
+body.${P}-adv .quest-row{grid-template-columns:minmax(0,1fr)!important;}
+body.${P}-bp .level-card{width:116px!important;min-width:116px!important;}
+/* Crystals: picture, level or count, buttons on the right. */
+body.${P}-crys .crystal-card{display:grid!important;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px!important;padding:6px 10px!important;min-height:0!important;}
+body.${P}-crys :is(.crystal-image,.crystal-image img){width:52px!important;height:52px!important;margin:0!important;}
+body.${P}-crys .crystal-card .level-line{justify-content:flex-start!important;margin:0!important;}
+body.${P}-crys .crystal-card .qty-chip{margin:0!important;justify-self:start;}
+body.${P}-crys .crystal-card :is(form,.card-actions){margin:0!important;}
+
+/* ---------- wave pages: monster rows, two side by side ---------- */
+/* CSS only: nothing in a card is moved or marked, so the game's filters and the Active Wave Suite see the same card
+   (slots: wave/slot-contract.md). No !important on display: the game hides filtered cards with inline display:none. */
+${W} .monster-container{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;justify-content:stretch!important;}
+${C}{box-sizing:border-box!important;width:100%!important;max-width:none!important;justify-self:stretch!important;align-self:stretch;
+  display:grid;grid-template-columns:auto 64px minmax(0,1fr) auto auto;align-content:start;align-items:center;
+  grid-template-areas:"sel thumb name race timer" "sel thumb hp hp hp" "sel thumb stats stats act" "sel thumb met met act" "loot loot loot loot loot";
+  column-gap:10px;row-gap:4px;padding:8px 10px!important;text-align:left!important;transform:none!important;}
+${C} > *{grid-column:1/-1;margin:0!important;min-width:0;}
+${C} > img.monster-img{grid-area:thumb;align-self:start;width:64px!important;height:64px!important;max-width:none!important;object-fit:cover;}
+${C} > h3{grid-area:name;font-size:15px!important;line-height:1.3!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+${C} > .monster-race-line{grid-area:race;}
+${C} > .monster-select-row{display:contents!important;}
+${C} .pickWrap{grid-area:sel;position:static!important;align-self:stretch;display:flex!important;align-items:center;margin:0!important;padding:0 8px!important;border-radius:10px!important;}
+${C} .pickWrap > span{display:none!important;}
+${C} > .monster-select-row > .party-chip{grid-area:met;justify-self:start;margin:0!important;}
+${C}:has(> .vws-slot-metrics) > .monster-select-row > .party-chip{display:none!important;}
+${C} > .hp-bar{grid-area:hp;height:8px!important;}
+${C} > .monster-stats{grid-area:stats;display:flex!important;flex-wrap:wrap;align-items:center;gap:2px 12px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;}
+${C} .stat-row{display:flex!important;align-items:center;gap:4px!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;}
+${C} .stat-icon{width:auto!important;height:auto!important;margin:0!important;background:none!important;box-shadow:none!important;font-size:12px!important;}
+${C} .stat-main{display:flex!important;align-items:center;gap:4px!important;}
+${C} .stat-label{display:none!important;}
+${C} .stat-value{font-size:12px!important;white-space:nowrap;font-variant-numeric:tabular-nums;}
+${C} > :is(.join-btn,.continue-btn,a[href*="battle.php"],div:has(> .join-btn,> .continue-btn,> a[href*="battle.php"])){grid-area:act;justify-self:end;align-self:end;}
+${C} :is(.join-btn,.continue-btn){margin:0!important;padding:6px 12px!important;font-size:13px!important;}
+${C} > .death-timer,${C} > div:has(> .death-timer){grid-area:timer;justify-self:end;}
+${C} > .stack-badge{grid-column:auto;}
+${C} > .vws-slot.vws-slot-timer{grid-area:timer;position:static!important;transform:none!important;justify-self:end;max-width:none!important;}
+${C} > .vws-slot.vws-slot-metrics,${C} > .vws-slot.vws-slot-metrics.is-dead{grid-area:met;position:static!important;flex-direction:row!important;
+  flex-wrap:wrap!important;align-items:center!important;margin:0!important;max-width:none!important;}
+${C} > .vws-slot.vws-slot-loot,${C} > .vws-slot.vws-slot-claim{grid-area:loot;margin:2px 0 0!important;}
+/* Claim (idle, one button) sits under View on the right; its result messages are long and get the full line. */
+${C}:has(> .vws-slot-claim) > :is(.join-btn,.continue-btn,a[href*="battle.php"],div:has(> .join-btn,> .continue-btn,> a[href*="battle.php"])){grid-row:3;}
+${C} > .vws-slot.vws-slot-claim:not(.is-done):not(.is-error):not(.is-unsure){grid-area:4/4/5/6;justify-self:end;margin:0!important;}
+${C} > .vws-slot-claim .vws-claim-btn{min-height:30px!important;padding:4px 12px!important;}
+${C} > .vws-slot-loot .vws-item{width:28px!important;height:28px!important;}
+${C} .monster-race-caption{display:none!important;}
+${C} > .monster-race-line{text-align:left!important;}
+${C} .pickWrap{padding:0 5px!important;}
+/* Smaller windows: the race moves under the numbers, so the name keeps its room. */
+@media (max-width:1250px){
+${C}{grid-template-areas:"sel thumb name name timer" "sel thumb hp hp hp" "sel thumb stats act act" "sel thumb met act act" "sel thumb race race race" "loot loot loot loot loot";}
+}
+${W} .auto-summon-img{width:40px!important;height:40px!important;}
+${W} .gate-media{height:120px!important;min-height:0!important;}
+
+/* ---------- battle page: smaller monster and loot pictures ---------- */
+body.${P}-battle #monsterImage{width:auto!important;max-width:100%!important;height:auto!important;max-height:220px!important;object-fit:contain!important;}
+body.${P}-battle .loot-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;}
+body.${P}-battle .loot-card{width:auto!important;padding:6px 8px!important;align-items:center;}
+body.${P}-battle .loot-img-wrap{flex:0 0 44px!important;width:44px!important;height:44px!important;}
+body.${P}-battle .loot-desc{display:none!important;}
+body.${P}-battle .loot-stats{margin-top:2px!important;}
+body.${P}-battle .skill-icon-wrap{width:36px!important;height:36px!important;}
+
+/* ---------- guild dungeon floor: small portraits, two rows side by side ---------- */
+/* Rows are the shared ground of three scripts (dungeon/floor-contract.md): style only. Rows the Guild Dungeon Suite has
+   enhanced keep its own one-per-line grid, which needs the width. */
+body.${P}-gd-floor img.loc-banner{height:140px!important;aspect-ratio:auto!important;object-fit:cover!important;object-position:center 40%;}
+body.${P}-gd-floor .panel:has(> .mon):not(:has(.v-gddlt-enhanced)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;align-items:start;}
+body.${P}-gd-floor .panel:has(> .mon) > :not(.mon){grid-column:1/-1;}
+body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced){margin:0!important;padding:8px!important;align-items:flex-start;}
+body.${P}-gd-floor .mon:not(.v-gddlt-enhanced) > img{width:48px!important;height:48px!important;}
+body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .statrow{gap:4px!important;margin-top:4px!important;}
+body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .statpill{padding:2px 6px!important;gap:4px!important;font-size:11px!important;}
+body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .muted:has(> a.btn){margin:6px 0 0!important;}
+`;
+
+    // Collections / Achievements cards are only marked (never moved or reordered); a click opens one.
+    function markCards() {
+        for (const card of $$('.card[data-col-id], .card[data-ach-id]')) {
+            card.classList.add(`${P}-card`);
+            card.classList.toggle(`${P}-done`, /^claimed$/i.test(clean($('.btn', card)?.textContent)));
+            // "Min Damage: 50k" / "Min Dmg : 3M" from the description, shown beside the count.
+            const min = clean($(':scope > .desc', card)?.textContent).match(/\bmin\.?\s*(?:damage|dmg)\s*:\s*(\d[\d.,]*\s*[kmbt]?)\b/i);
+            const count = $(':scope > .row', card);
+            if (min && count) count.dataset.vdcMin = min[1].replace(/\s+/g, '').toUpperCase();
+        }
+    }
+
+    // Inventory and Pets: the name (from the item's own info button) and type / rarity become attributes the CSS shows;
+    // pet cards also get their button row and "Copies" line marked, because those have no class of their own.
+    function markItems() {
+        for (const box of $$('.container .slot-box')) {
+            const name = clean($('.info-btn[data-name]', box)?.dataset.name);
+            if (name && !$(`:scope > .${P}-iname`, box)) box.appendChild(el('div', `${P}-iname`, name));
+            const label = $(':scope > .label', box);
+            const pet = $(':scope > .pet-img-wrap', box);
+            const type = pet ? clean($('.pet-rarity-flare', pet)?.textContent)
+                : clean($(':scope > .equipment-type-badge', box)?.textContent);
+            if (label && type) label.dataset.vdcType = type;
+            if (!pet) continue;
+            box.classList.add(`${P}-card`, `${P}-pet`);
+            for (const d of $$('div', box)) {
+                if ($(':scope > .btn', d) && !d.matches('.levelup-row')) d.classList.add(`${P}-pet-acts`);
+                else if (!d.children[1] && /^copies\s*:/i.test(clean(d.textContent))) d.classList.add(`${P}-pet-copies`);
+            }
+        }
+    }
+
+    // Winter event carousel: "Skip animation". The game asks its server first and only then spins the wheel to the
+    // prizes it got back, with waits made by its own `new Promise(r => setTimeout(r, n))`. While a spin runs, #content is
+    // aria-busy and .prize.active moves; only then the button shows. A tap makes those waits end at once until #content is
+    // no longer busy, then setTimeout is the page's own again. No request, nothing chosen or changed.
+    // The page function runs from a <script> element, so it also works where a manager isolates scripts from the page.
+    const spin = { obs: null, btn: null };
+    function spinSkipInPage() {
+        const box = document.getElementById('content'), own = window.setTimeout;
+        if (!box || box.getAttribute('aria-busy') !== 'true') return;
+        // The game's waits pass a promise's own resolve function (native code); every other timer keeps its time.
+        const quick = function (fn, ms, ...rest) {
+            if (typeof fn === 'function' && ms <= 1000 && !rest.length && /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(fn))) {
+                queueMicrotask(fn);
+                return 0;
+            }
+            return own.call(window, fn, ms, ...rest);
+        };
+        window.setTimeout = quick;
+        const seen = new MutationObserver(() => {
+            if (box.getAttribute('aria-busy') === 'true') return;
+            seen.disconnect();
+            if (window.setTimeout === quick) window.setTimeout = own;
+        });
+        seen.observe(box, { attributes: true, attributeFilter: ['aria-busy'] });
+    }
+
+    function enableSpinSkip() {
+        const box = $('#content');
+        if (spin.obs || !box || !$('#popup')) return;
+        spin.obs = new MutationObserver(list => {
+            if (box.getAttribute('aria-busy') !== 'true') { spin.btn?.remove(); spin.btn = null; return; }
+            if (spin.btn || !list.some(m => m.target.matches('.prize.active'))) return;
+            const btn = spin.btn = el('button', '', 'Skip animation');
+            btn.id = `${P}-skip`;
+            btn.type = 'button';
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
+                btn.disabled = true;
+                const s = el('script', '', `(${spinSkipInPage})()`);
+                document.head.appendChild(s);
+                s.remove();
+            });
+            document.body.appendChild(btn);
+        });
+        spin.obs.observe(box, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-busy'] });
+    }
+
+    function disableSpinSkip() {
+        spin.obs?.disconnect();
+        spin.obs = null;
+        spin.btn?.remove();
+        spin.btn = null;
+    }
+
+    function markGuildDungeons() {
+        for (const meta of $$('.grid > .card .body > .meta')) {
+            if (!meta.querySelector('.tag, a, button, select, input')) meta.classList.add(`${P}-gd-desc`);
+        }
+    }
+
+    function markOpenDungeons() {
+        const panel = $$('h2.title').find(h => /^open dungeons$/i.test(clean(h.textContent)))?.closest('.panel');
+        if (!panel) return;
+        panel.classList.add(`${P}-gd-open`);
+        for (const card of $$(':scope > .row > div', panel)) {
+            if (card.querySelector('a[href*="guild_dungeon_enter.php"], a[href*="guild_dungeon_instance.php"]')) card.classList.add(`${P}-gd-od`);
+        }
+    }
+
+    // ------------------------------------------------- expeditions (0.2.0)
+    // Dragon Realm Hunters' Lodge: an iframe (iframe.hunt-frame in dialog#destination) on the event map page. This script has
+    // @noframes, so the map page reaches into the frame's document (same origin) and adds a style sheet, a class and marks the
+    // CSS reads. The run pages (event_hunt.php) get the same sheet for their dialogs (loot, votes, powers, enemy details); the
+    // map and the battle board stay the game's. The game redraws the Lodge all the time, so nothing in it is moved or created;
+    // the marks are set again after each redraw. Nothing is clicked, sent or stored.
+    const XP_HOST = PAGE === 'event_page';
+    const XP_RUN = PAGE === 'event_hunt';
+    const xp = { on: false, docs: new Map(), hostObs: null, hostStyle: null, poll: null,
+        openRecipes: new Set(), openItems: new Set(), openDonations: new Set(), openAwards: new Set(), showAll: false };
+    const XP_RARITY = { basic: 0, common: 0, rare: 1, epic: 2, legendary: 3, mythical: 4 };
+
+    function xpCss() {
+        const X = `html.${P}-xp`;
+        const D = `${X} #huntDialog`;
+        return `
+/* ---------- Lodge frame: page ---------- */
+${X} body.hunt-embedded .lodge-app{padding:0 8px!important;}
+${X} .lodge-content{display:flex!important;flex-direction:column!important;padding-bottom:12px!important;}
+${X} .lodge-content > *{min-width:0;}
+${X} .lodge-content > .lodge-back,${X} .lodge-content > .notice,${X} .lodge-content > .lodge-summary,
+${X} .lodge-content > .lodge-invitation,${X} .lodge-content > .lodge-personal{order:-3;}
+/* In a group (assembling, confirming, or underway): the party comes first, above the three Prepare tiles. */
+${X} .lodge-content > .lodge-party{order:-2;}
+${X} .lodge-back{align-self:flex-start;min-height:32px!important;padding:4px 12px!important;margin:6px 0 2px!important;font-size:13px!important;}
+${X} .eyebrow{font-size:10px!important;letter-spacing:.08em!important;}
+${X} .section-heading{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px 8px!important;margin:6px 0 8px!important;padding:0!important;}
+${X} .section-heading > div:first-child{flex:1 1 auto;min-width:0;}
+${X} .section-heading h2{font-size:19px!important;line-height:1.2!important;margin:0!important;}
+${X} .section-heading p{font-size:13px!important;line-height:1.35!important;margin:2px 0 0!important;}
+${X} .section-heading .actions:empty{display:none!important;}
+${X} .section-heading .actions button{min-height:32px!important;padding:4px 10px!important;font-size:13px!important;}
+${X} .lodge-content > .dialog-copy,${X} .lodge-content > p{font-size:13px!important;line-height:1.35!important;margin:4px 0 6px!important;}
+${X} .notice{font-size:13px!important;padding:6px 8px!important;margin:6px 0!important;}
+${X} .empty-state{padding:10px!important;}
+${X} .empty-state h3{font-size:15px!important;margin:0 0 4px!important;}
+/* Class and entries: one short row. */
+${X} .lodge-summary{gap:8px!important;padding:8px 0 6px!important;}
+${X} .lodge-role{gap:8px!important;min-width:0;}
+${X} .lodge-role img{width:30px!important;height:34px!important;}
+${X} .lodge-role strong{font-size:16px!important;line-height:1.2!important;}
+${X} .lodge-role .eyebrow{font-size:9px!important;}
+${X} .lodge-entries{text-align:right;}
+${X} .lodge-entries strong{font-size:17px!important;line-height:1.1!important;}
+${X} .lodge-entries small{font-size:11px!important;}
+${X} .lodge-personal{gap:4px 14px!important;padding:2px 0 6px!important;}
+${X} .lodge-personal .text-action{font-size:13px!important;min-height:30px;padding:0!important;}
+/* The three Prepare tiles (equipment, forge, techniques): one row of small icon buttons. */
+${X} .expedition-preparation{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:6px 0 10px!important;}
+${X} .expedition-prep-tile{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;min-height:0!important;height:auto!important;padding:6px 4px 8px!important;text-align:center!important;transform:none!important;}
+${X} .expedition-prep-tile > img{width:44px!important;height:44px!important;padding:0!important;margin:0 0 4px!important;grid-row:auto!important;}
+${X} .expedition-prep-tile > span{padding:0!important;background:none!important;}
+${X} .expedition-prep-tile small,${X} .expedition-prep-tile em,${X} .expedition-prep-tile > b{display:none!important;}
+${X} .expedition-prep-tile strong{font-size:13px!important;line-height:1.25!important;margin:0!important;}
+/* Start, invitation, party boxes. */
+${X} .lodge-start,${X} .lodge-party,${X} .lodge-invitation{padding:10px!important;border-radius:10px!important;margin:0 0 10px!important;}
+${X} .lodge-start h2,${X} .lodge-party h2,${X} .lodge-invitation h2{font-size:18px!important;line-height:1.2!important;margin:2px 0 6px!important;}
+${X} .lodge-start .dialog-copy,${X} .lodge-party .dialog-copy,${X} .lodge-invitation .dialog-copy{font-size:13px!important;line-height:1.4!important;margin:0 0 8px!important;}
+${X} .lodge-party-heading{display:flex!important;align-items:flex-end!important;justify-content:space-between!important;gap:8px!important;}
+${X} .lodge-party-heading > div{min-width:0;}
+${X} .party-count{display:inline-block!important;flex:none;margin:0 0 6px!important;padding:3px 8px!important;font-size:12px!important;white-space:nowrap;}
+${X} .lodge-departure{gap:8px!important;padding:6px 8px!important;margin:0 0 8px!important;font-size:13px!important;}
+${X} .lodge-departure strong{font-size:18px!important;}
+${X} .lodge-subtitle{font-size:14px!important;margin:6px 0!important;}
+${X} .lodge-empty{font-size:13px!important;margin:4px 0!important;}
+${X} .lodge-group-list{gap:4px!important;}
+${X} .lodge-group{padding:6px 8px!important;gap:8px!important;}
+${X} .lodge-group button{min-height:32px!important;padding:4px 10px!important;font-size:13px!important;}
+${X} .lodge-history{margin:4px 0!important;}
+${X} .lodge-history summary{min-height:32px;display:flex;align-items:center;font-size:14px!important;}
+${X} .lodge-history-row{padding:6px 8px!important;}
+/* Party members: one compact row each (picture, name, class, state, Remove). */
+${X} .lodge-roster,${X} .lodge-roster.party-portraits{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:3px!important;margin:6px 0 8px!important;}
+${X} .lodge-roster .lodge-member,${X} .lodge-roster .party-portrait:not(.empty-slot){display:grid!important;grid-template-columns:28px minmax(0,1fr) auto auto;align-items:center!important;column-gap:8px!important;min-height:0!important;height:auto!important;padding:3px 8px!important;text-align:left!important;aspect-ratio:auto!important;}
+${X} .lodge-roster .party-portrait > img{width:28px!important;height:28px!important;max-width:none!important;margin:0!important;border-radius:5px!important;object-fit:cover!important;object-position:top!important;}
+${X} .lodge-roster .party-portrait > div{display:flex!important;align-items:baseline;gap:6px;min-width:0;margin:0!important;}
+${X} .lodge-roster .party-portrait > div strong{font-size:14px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+${X} .lodge-roster .party-portrait > div small{font-size:12px!important;margin:0!important;white-space:nowrap;flex:none;}
+${X} .lodge-roster .member-state{font-size:12px!important;white-space:nowrap;margin:0!important;padding:0!important;}
+${X} .lodge-roster .party-portrait > .text-action{min-height:28px!important;padding:2px 6px!important;margin:0!important;font-size:12px!important;}
+/* Empty places: one line ("＋ 7 open places") instead of one big card each. */
+${X} .lodge-roster .empty-slot{display:none!important;}
+${X} .lodge-roster[data-vdc-open]:not([data-vdc-open=""])::after{content:attr(data-vdc-open);display:block;padding:4px 8px;font-size:13px;opacity:.75;border:1px dashed rgba(255,255,255,.18);border-radius:6px;}
+/* Party buttons: small, one swipeable row. */
+${X} .lodge-party .actions,${X} .lodge-start .actions,${X} .lodge-invitation .actions{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;gap:6px!important;margin:0 0 6px!important;padding-bottom:2px;}
+${X} .lodge-party .actions button,${X} .lodge-start .actions button,${X} .lodge-invitation .actions button,
+${X} .lodge-party > button.primary{flex:none!important;width:auto!important;min-height:34px!important;padding:4px 12px!important;font-size:13px!important;white-space:nowrap!important;margin:0!important;}
+${X} .lodge-party > button.primary{margin:0 0 8px!important;}
+${X} .party-recent-invites{margin:4px 0 6px!important;}
+${X} .party-invite-shortcuts{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;gap:6px!important;}
+${X} .party-invite-shortcut{flex:none!important;padding:4px 8px!important;gap:6px!important;min-height:0!important;}
+${X} .party-invite-shortcut img{width:24px!important;height:24px!important;}
+${X} .party-invite-shortcut strong{font-size:13px!important;}
+${X} .party-invite-shortcut small{font-size:11px!important;}
+/* Notes: two lines, tap to read the rest. */
+${X} .lodge-footnote,${X} .party-resolve,${X} .party-dragon-support > .dialog-copy,${X} .lodge-start > .lodge-footnote{font-size:12px!important;line-height:1.35!important;margin:4px 0!important;padding:0!important;}
+/* Guild Dragon support: one line per guild. */
+${X} .party-dragon-support,${X} .lodge-party .guild-service-card{padding:8px!important;margin:6px 0!important;}
+${X} .party-dragon-support h3,${X} .lodge-party .guild-service-card h3{font-size:14px!important;margin:0 0 4px!important;}
+${X} .party-dragon-guild{display:grid!important;grid-template-columns:32px minmax(0,1fr);align-items:center;column-gap:8px;padding:4px 0!important;margin:0!important;}
+${X} .party-dragon-guild img{width:32px!important;height:32px!important;margin:0!important;}
+${X} .party-dragon-guild > div{display:flex!important;flex-wrap:wrap!important;align-items:baseline;gap:0 6px;min-width:0;}
+${X} .party-dragon-guild strong{font-size:14px!important;}
+${X} .party-dragon-guild small{font-size:12px!important;}
+${X} .party-dragon-guild span{flex:1 1 100%;font-size:12px!important;line-height:1.35!important;opacity:.85;}
+/* ---------- Cards (kit, recipes, loot & donations, skills, store): picture left, name right ---------- */
+${X} .cards,${X} .kit-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+${X} .hunt-card{display:grid!important;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:0;padding:8px 10px!important;margin:0!important;min-height:0!important;}
+${X} .hunt-card > *{grid-column:1/-1;min-width:0;}
+${X} .hunt-card > .hunt-item-image{grid-column:1;grid-row:1/span 2;width:44px!important;height:44px!important;margin:0!important;align-self:center;}
+${X} .hunt-card > .eyebrow{grid-column:2;grid-row:1;margin:0!important;}
+${X} .hunt-card > h3{grid-column:2;grid-row:2;font-size:15px!important;line-height:1.25!important;margin:0!important;}
+${X} .hunt-card:not(:has(> .hunt-item-image)) > .eyebrow,${X} .hunt-card:not(:has(> .hunt-item-image)) > h3{grid-column:1/3;}
+${X} .hunt-card > .eyebrow:empty{display:none!important;}
+${X} .hunt-card > .hunt-equipped-badge{grid-column:3;grid-row:1;position:static!important;justify-self:end;margin:0!important;padding:2px 6px!important;font-size:11px!important;transform:none!important;}
+${X} .hunt-card > .quantity{grid-column:3;grid-row:1/span 2;margin:0!important;font-size:20px!important;line-height:1!important;justify-self:end;}
+${X} .hunt-card > p,${X} .hunt-card > .dialog-copy,${X} .hunt-card > .cost-list{font-size:13px!important;line-height:1.35!important;margin:4px 0 0!important;}
+${X} .hunt-card > .hunt-kit-note{font-size:12px!important;margin:4px 0 0!important;}
+${X} .hunt-card > h4{font-size:12px!important;margin:6px 0 2px!important;letter-spacing:.04em;}
+${X} .hunt-card > .actions{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px!important;margin:6px 0 0!important;}
+${X} .hunt-card > .actions button{min-height:34px!important;padding:4px 12px!important;font-size:14px!important;margin:0!important;}
+${X} .hunt-card > .actions input[type=number]{width:72px!important;min-height:34px!important;font-size:15px!important;margin:0!important;box-sizing:border-box;}
+/* HP / ATK / Magic / DEF: one line instead of a 2×2 block. */
+${X} .hunt-stat-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;margin:6px 0 0!important;}
+${X} .hunt-stat-grid > div{padding:3px 5px!important;min-width:0;display:flex!important;flex-direction:column!important;gap:0!important;}
+${X} .hunt-stat-grid small{font-size:10px!important;line-height:1.2!important;margin:0!important;}
+${X} .hunt-stat-grid strong{font-size:14px!important;line-height:1.2!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Recipe components: tight rows. */
+${X} .recipe-components{gap:2px!important;margin:0!important;}
+${X} .recipe-component{min-height:0!important;padding:2px 6px!important;gap:6px!important;font-size:13px!important;}
+${X} .recipe-component .hunt-item-image{width:22px!important;height:22px!important;}
+${X} label.hunt-recipe-source{display:flex!important;flex-direction:column;gap:2px;font-size:12px!important;margin:6px 0 0!important;}
+${X} label.hunt-recipe-source select{min-height:34px!important;font-size:14px!important;}
+${X} .filter-row{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px 10px!important;margin:4px 0 8px!important;}
+${X} .filter-row select{min-height:34px!important;font-size:14px!important;}
+/* Crafting (0.4.4): every recipe starts as a short card: picture, rarity, name, and one small chip per ingredient
+   (its icon and "have/need"; the game's ready / missing look stays on the chip). Tap the card for the full recipe:
+   stats, ingredient names, the piece to consume and the Craft button. "✓ Ready" when the game's Craft button is on. */
+${X} .hunt-card.hunt-recipe{cursor:pointer;}
+${X} .hunt-card.hunt-recipe::after{content:"\\25B8\\FE0E";grid-column:3;grid-row:1/span 2;align-self:center;justify-self:end;font-size:14px;opacity:.6;white-space:nowrap;}
+${X} .hunt-card.hunt-recipe.${P}-xp-open::after{content:"\\25BE\\FE0E";}
+${X} .hunt-card.hunt-recipe.${P}-xp-ready:not(.${P}-xp-open)::after{content:"\\2713  Ready \\25B8\\FE0E";font-size:13px;font-weight:700;opacity:1;}
+${X} .hunt-card.hunt-recipe:not(.${P}-xp-open) > :not(.hunt-item-image):not(.eyebrow):not(h3):not(.recipe-components){display:none!important;}
+${X} .hunt-card.hunt-recipe:not(.${P}-xp-open) > .recipe-components{display:flex!important;flex-wrap:wrap!important;gap:4px!important;margin:6px 0 0!important;}
+${X} .hunt-card.hunt-recipe:not(.${P}-xp-open) .recipe-component{display:inline-flex!important;align-items:center!important;gap:3px!important;min-height:0!important;padding:2px 6px 2px 2px!important;margin:0!important;border-radius:5px!important;}
+${X} .hunt-card.hunt-recipe:not(.${P}-xp-open) .recipe-component .hunt-item-image{width:24px!important;height:24px!important;}
+${X} .hunt-card.hunt-recipe:not(.${P}-xp-open) .recipe-component > span[data-vdc-qty]{font-size:0!important;}
+${X} .hunt-card.hunt-recipe:not(.${P}-xp-open) .recipe-component > span[data-vdc-qty]::after{content:attr(data-vdc-qty);font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;}
+/* Upgrades you've moved past (their input piece was used up crafting the next tier) are hidden; the note next to
+   the rarity filter counts them and a tap on it shows them again. The empty "Equipment to consume" box is hidden. */
+${X} .hunt-card.hunt-recipe.${P}-xp-past{display:none!important;}
+${X}.${P}-xp-showall .hunt-card.hunt-recipe.${P}-xp-past{display:grid!important;opacity:.6;}
+${X} label.hunt-recipe-source.${P}-xp-nosrc{display:none!important;}
+${X} .filter-row[data-vdc-hidden]:not([data-vdc-hidden=""])::after{content:attr(data-vdc-hidden);font-size:13px;opacity:.8;cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+/* Loot & donations (0.4.5): one short row per item: picture, name, count. Tap for rarity, contribution points and the
+   donate box and button (tap again to close). Marked .vdc-xp-item: a hunt card with a count (.quantity) that isn't a recipe. */
+${X} .hunt-card.${P}-xp-item{grid-template-columns:36px minmax(0,1fr) auto 14px;padding:6px 10px!important;cursor:pointer;}
+${X} .hunt-card.${P}-xp-item > .hunt-item-image{width:36px!important;height:36px!important;}
+${X} .hunt-card.${P}-xp-item > h3{font-size:14px!important;}
+${X} .hunt-card.${P}-xp-item:not(.${P}-xp-open) > h3{grid-row:1/span 2!important;align-self:center;}
+${X} .hunt-card.${P}-xp-item > .quantity{font-size:17px!important;font-variant-numeric:tabular-nums;}
+${X} .hunt-card.${P}-xp-item::after{content:"\\25B8\\FE0E";grid-column:4;grid-row:1/span 2;align-self:center;justify-self:end;font-size:13px;opacity:.55;}
+${X} .hunt-card.${P}-xp-item.${P}-xp-open::after{content:"\\25BE\\FE0E";}
+${X} .hunt-card.${P}-xp-item:not(.${P}-xp-open) > :not(.hunt-item-image):not(h3):not(.quantity){display:none!important;}
+${X} .cards:has(> .hunt-card.${P}-xp-item){gap:4px!important;}
+/* Your expedition stats (kit tab and the Stats & gear dialog). */
+${X} .hunt-loadout-summary{padding:8px 10px!important;margin:0 0 8px!important;}
+${X} .hunt-loadout-columns{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+${X} .hunt-loadout-columns > article{padding:0!important;}
+${X} .hunt-loadout-columns h3{font-size:14px!important;margin:2px 0 0!important;}
+${X} .hunt-loadout-columns .dialog-copy{font-size:12px!important;margin:4px 0 0!important;}
+${X} .hunt-kit-note{font-size:12px!important;}
+${X} .resource-strip{gap:4px!important;}
+${X} .resource-token{padding:4px 6px!important;font-size:13px!important;}
+/* ---------- Commission Forge, guild services ---------- */
+${X} .gv-forge-benches{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:4px 0 8px!important;}
+${X} .gv-forge-tab{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-height:0!important;height:auto!important;padding:6px 4px!important;font-size:12px!important;line-height:1.2!important;text-align:center!important;}
+${X} .gv-forge-tab .hunt-item-image,${X} .gv-forge-tab img{width:30px!important;height:30px!important;margin:0!important;}
+${X} .gv-hero{min-height:0!important;padding:8px!important;gap:8px!important;}
+${X} .gv-hero .gv-art{max-height:72px!important;width:auto!important;}
+${X} .gv-hero h2{font-size:18px!important;margin:2px 0!important;}
+${X} .gv-hero p{font-size:13px!important;margin:0!important;}
+${X} .gv-strip{padding:4px 8px!important;margin:6px 0!important;font-size:13px!important;}
+${X} .gv-commission-summary{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;}
+${X} .gv-commission-stat{padding:6px!important;min-width:0;}
+${X} .gv-commission-stat img{width:22px!important;height:22px!important;}
+${X} .gv-commission-stat small{font-size:11px!important;line-height:1.2!important;}
+${X} .gv-commission-stat strong{font-size:16px!important;}
+${X} .gv-commission-stat span{font-size:11px!important;}
+${X} .gv-note{font-size:12px!important;line-height:1.35!important;margin:4px 0!important;}
+${X} .gv-section{font-size:15px!important;margin:10px 0 6px!important;}
+${X} .gv-grid{gap:6px!important;}
+${X} .gv-card{padding:8px 10px!important;gap:4px!important;min-height:0!important;}
+${X} .gv-card h3{font-size:14px!important;margin:0 0 2px!important;}
+${X} .gv-card p{font-size:13px!important;margin:0 0 4px!important;}
+${X} .gv-item{width:26px!important;height:26px!important;}
+${X} .gv-cost{gap:4px!important;margin:2px 0!important;}
+${X} .gv-reward{font-size:13px!important;}
+${X} .gv-button{min-height:34px!important;padding:4px 12px!important;font-size:14px!important;}
+${X} .guild-service,${X} .guild-service-section{padding:8px!important;margin:8px 0!important;}
+${X} .guild-service h3,${X} .guild-service-section h3{font-size:15px!important;margin:0 0 6px!important;}
+/* Long text-only lists (Elite hunting records: "Name / N defeated"): two columns of short lines. */
+${X} .guild-service-section:has(> p + p + p + p){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;}
+${X} .guild-service-section:has(> p + p + p + p) > :not(p){grid-column:1/-1;}
+${X} .guild-service-section:has(> p + p + p + p) > p{font-size:13px!important;line-height:1.3!important;margin:0!important;padding:3px 0!important;border-bottom:1px solid rgba(255,255,255,.07);}
+${X} .warehouse-grid{gap:4px!important;}
+${X} .warehouse-item{padding:6px!important;min-height:0!important;}
+${X} .warehouse-item img,${X} .warehouse-item .hunt-item-image{width:32px!important;height:32px!important;margin:0 auto 2px!important;}
+/* Guild Inventory (0.4.11; Guild Grounds → Event Storage, warehouse.js). The Guild Vault header: smaller picture, the three
+   numbers (level, storage, your points) side by side, smaller reserve tiles, the storage note clamped, tabs on one row. */
+${X} .warehouse-hero{min-height:0!important;height:auto!important;padding:8px 10px!important;gap:8px!important;margin:0 0 6px!important;}
+${X} .warehouse-hero > img{max-height:72px!important;object-fit:cover!important;}
+${X} .warehouse-hero h2{font-size:18px!important;line-height:1.2!important;margin:2px 0!important;}
+${X} .warehouse-hero p{font-size:13px!important;margin:0!important;}
+${X} .warehouse-summary{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;margin:6px 0 4px!important;}
+${X} .warehouse-summary > div{display:flex!important;flex-direction:column!important;gap:0!important;padding:5px 6px!important;min-width:0;margin:0!important;}
+${X} .warehouse-summary small{font-size:11px!important;line-height:1.2!important;}
+${X} .warehouse-summary strong{font-size:14px!important;line-height:1.25!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+${X} .warehouse > progress{height:6px!important;margin:2px 0 6px!important;}
+${X} .warehouse-reserves{gap:4px!important;margin:4px 0!important;}
+${X} .warehouse-reserve{padding:5px 6px!important;gap:6px!important;min-height:0!important;min-width:0;}
+${X} .warehouse-reserve img,${X} .warehouse-reserve .hunt-item-image{width:26px!important;height:26px!important;margin:0!important;}
+${X} .warehouse-reserve > div{display:flex!important;flex-direction:column!important;min-width:0;}
+${X} .warehouse-reserve small{font-size:11px!important;}
+${X} .warehouse-reserve strong{font-size:15px!important;}
+${X} .warehouse-help,${X} .warehouse-tabs + div > p:first-child{font-size:12px!important;line-height:1.35!important;margin:4px 0!important;}
+${X} .warehouse-upgrade{padding:6px 8px!important;margin:4px 0!important;}
+${X} .warehouse-upgrade summary{min-height:32px;display:flex;align-items:center;font-size:14px!important;}
+${X} .warehouse-tabs{display:flex!important;flex-wrap:nowrap!important;gap:4px!important;margin:6px 0!important;}
+${X} .warehouse-tabs > button{flex:1 1 0!important;min-width:0!important;min-height:34px!important;padding:4px 6px!important;font-size:13px!important;white-space:nowrap!important;margin:0!important;}
+${X} .warehouse-filters{gap:6px!important;margin:0 0 6px!important;}
+${X} .warehouse-filters input,${X} .warehouse-filters select{min-height:34px!important;font-size:16px!important;box-sizing:border-box;}
+/* Donate materials: one short row per item (picture, name, how many you own, ▸). Tap for the points each, the amount box,
+   Donate and the points you'd earn; tap again to close. Marked .vdc-xp-item with data-vdc-own (the owned count). */
+${X} .warehouse-grid:has(> .warehouse-donation){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:4px!important;}
+${X} .warehouse-donation.${P}-xp-item{display:grid!important;grid-template-columns:36px minmax(0,1fr) auto 14px;align-items:center;column-gap:10px;row-gap:4px;padding:6px 10px!important;margin:0!important;min-height:0!important;height:auto!important;text-align:left!important;cursor:pointer;}
+${X} .warehouse-donation.${P}-xp-item > *{grid-column:1/-1;min-width:0;margin:0!important;}
+${X} .warehouse-donation.${P}-xp-item > img{grid-column:1;grid-row:1;width:36px!important;height:36px!important;max-width:none!important;object-fit:contain;justify-self:center;}
+${X} .warehouse-donation.${P}-xp-item > strong{grid-column:2;grid-row:1;font-size:14px!important;line-height:1.25!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+${X} .warehouse-donation.${P}-xp-item::before{content:attr(data-vdc-own);grid-column:3;grid-row:1;justify-self:end;font-size:17px;font-weight:600;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;}
+${X} .warehouse-donation.${P}-xp-item::after{content:"\\25B8\\FE0E";grid-column:4;grid-row:1;justify-self:end;font-size:13px;opacity:.55;}
+${X} .warehouse-donation.${P}-xp-item.${P}-xp-open::after{content:"\\25BE\\FE0E";}
+${X} .warehouse-donation.${P}-xp-item:not(.${P}-xp-open) > :not(img):not(strong){display:none!important;}
+${X} .warehouse-donation.${P}-xp-open > small{grid-column:2/-1;grid-row:2;font-size:13px!important;opacity:.85;}
+${X} .warehouse-donation.${P}-xp-open > input{grid-column:1/3;grid-row:3;justify-self:start;width:96px!important;min-height:36px!important;font-size:16px!important;box-sizing:border-box;}
+${X} .warehouse-donation.${P}-xp-open > button{grid-column:3/-1;grid-row:3;justify-self:end;width:auto!important;min-height:36px!important;padding:4px 16px!important;font-size:14px!important;}
+${X} .warehouse-donation.${P}-xp-open > span{grid-column:1/-1;grid-row:4;font-size:12px!important;}
+/* Loot results (0.4.12; loot-results.js: "Loot rolls & awards" during a run, the "Expedition complete" summary). The game
+   shows each award as a card with a 128px picture. Here: one short row (36px picture, "N x Name", who got it on the line
+   under it, ▸). Tap for the rarity, the NPC-share note and the roll breakdown (tap again to close). */
+${X} .loot-award-results .loot-results-note{font-size:13px!important;line-height:1.35!important;margin:0 0 6px!important;}
+${X} .loot-awards-grid{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;}
+${X} .loot-award-card{display:grid!important;grid-template-columns:36px minmax(0,1fr) 14px;column-gap:10px;row-gap:2px;align-items:center;padding:6px 10px!important;margin:0!important;min-height:0!important;cursor:pointer;}
+${X} .loot-award-card > *{grid-column:1/-1;min-width:0;}
+${X} .loot-award-card > .loot-award-heading{display:contents!important;}
+${X} .loot-award-card .loot-award-image{grid-column:1;grid-row:1/span 2;width:36px!important;height:36px!important;margin:0!important;align-self:center;}
+${X} .loot-award-card .loot-award-heading > h3{grid-column:2;grid-row:1;margin:0!important;font-size:14px!important;line-height:1.25!important;text-align:left!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+${X} .loot-award-card .loot-award-heading > .eyebrow{grid-column:2;grid-row:3;margin:0!important;text-align:left!important;}
+${X} .loot-award-card::after{content:"\\25B8\\FE0E";grid-column:3;grid-row:1/span 2;align-self:center;justify-self:end;font-size:13px;opacity:.55;}
+${X} .loot-award-card.${P}-xp-open::after{content:"\\25BE\\FE0E";}
+/* Who got it: one small line under the name (avatar 18px, "Won by" / "Shared supplies" and the names inline). */
+${X} .loot-award-card > .loot-award-winner{grid-column:2;grid-row:2;display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:6px!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;font-size:12px!important;line-height:1.3!important;min-width:0;overflow:hidden;white-space:nowrap;}
+${X} .loot-award-card > .loot-award-winner > *,${X} .loot-award-card > .loot-award-winner > div > *{display:inline!important;margin:0!important;font-size:12px!important;line-height:1.3!important;}
+${X} .loot-award-card > .loot-award-winner > div{display:flex!important;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+${X} .loot-award-card > .loot-award-winner .loot-winner-avatar{width:18px!important;height:18px!important;flex:none;border-radius:50%;}
+${X} .loot-award-card > .loot-award-winner > strong:first-child{opacity:.7;font-weight:600;}
+${X} .loot-award-card > .loot-award-winner > p{overflow:hidden;text-overflow:ellipsis;}
+${X} .loot-award-card.${P}-xp-open > .loot-award-winner{white-space:normal;flex-wrap:wrap!important;}
+${X} .loot-award-card:not(.${P}-xp-open) > :not(.loot-award-heading):not(.loot-award-winner),
+${X} .loot-award-card:not(.${P}-xp-open) .loot-award-heading > .eyebrow{display:none!important;}
+${X} .loot-award-card.${P}-xp-open > .loot-delivery-note,${X} .loot-award-card.${P}-xp-open > .loot-roll-note{font-size:12px!important;margin:2px 0!important;}
+${X} .loot-award-card.${P}-xp-open > .loot-roll-method{margin:4px 0 2px!important;font-size:13px!important;}
+${X} .loot-award-card .loot-roll-round h4{margin:4px 0 2px!important;font-size:12px!important;}
+${X} .loot-award-card .loot-roll-row{padding:2px 0!important;font-size:13px!important;}
+${X} .loot-award-card .loot-die{min-width:24px!important;height:24px!important;}
+${X} .loot-award-card .loot-coin-symbol{width:32px!important;height:32px!important;}
+${X} .loot-more-awards{margin:8px auto 0!important;min-height:34px;padding:4px 14px!important;font-size:14px!important;}
+/* 0.4.22: the other guild services (caravans, roost, feast). Their pictures were as wide as the phone. The banner picture
+   fills its short header again instead of sitting under the text as a square. */
+${X} .gv-hero .gv-art{width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important;}
+${X} .gv-hero > div{padding:0 4px!important;}
+${X} .gv-hero small{font-size:10px!important;}
+${X} .gv-service{display:block;}
+${X} .gv-convoy-heading{margin:0 0 6px!important;padding:0!important;}
+${X} .gv-convoy-heading h2,${X} .gv-section{font-size:17px!important;line-height:1.25!important;margin:6px 0 4px!important;}
+${X} .gv-convoy-heading p{font-size:13px!important;line-height:1.35!important;margin:2px 0!important;}
+${X} .gv-dragon-choice{padding:6px 10px!important;margin:6px 0!important;font-size:13px!important;}
+${X} :is(.gv-mount,.gv-dragon){display:grid!important;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:2px 10px!important;padding:8px 10px!important;}
+${X} :is(.gv-mount,.gv-dragon) > *{grid-column:1/-1;margin:0!important;}
+${X} :is(.gv-mount-art,.gv-dragon-art){grid-column:1!important;grid-row:1/span 3;width:64px!important;height:64px!important;max-height:none!important;border-radius:8px!important;object-fit:cover!important;}
+${X} .gv-mount > :is(h3,p,.gv-strip),${X} .gv-dragon > :is(h3,.gv-dragon-rank,progress){grid-column:2;}
+${X} :is(.gv-mount,.gv-dragon) > h3{font-size:15px!important;line-height:1.25!important;}
+${X} .gv-mount > .gv-strip{padding:0!important;border:0!important;background:none!important;font-size:12px!important;}
+${X} .gv-mount > p{font-size:13px!important;line-height:1.35!important;}
+${X} .gv-dragon > progress{width:100%!important;height:5px!important;}
+${X} :is(.gv-mount,.gv-dragon,.gv-card) > .gv-button{min-height:36px!important;padding:5px 12px!important;}
+${X} .gv-roost-nests,${X} .gv-pantry{gap:6px!important;margin:6px 0!important;}
+${X} .gv-nest,${X} .gv-pantry > article{padding:6px 4px!important;min-height:0!important;gap:2px!important;text-align:center;}
+${X} :is(.gv-nest-art,.gv-empty-nest,.gv-pantry-art){width:44px!important;height:44px!important;margin:0 auto!important;}
+${X} .gv-nest strong,${X} .gv-pantry strong{font-size:12px!important;line-height:1.2!important;}
+${X} .gv-ingredients{gap:4px!important;margin:4px 0!important;}
+${X} .gv-ingredient{display:grid!important;grid-template-columns:36px 86px minmax(0,1fr)!important;align-items:center;gap:8px!important;padding:4px 8px!important;}
+${X} .gv-ingredient > div{grid-column:1!important;grid-row:1!important;width:36px!important;height:36px!important;padding:0!important;}
+${X} .gv-ingredient > small{grid-column:2!important;grid-row:1!important;margin:0!important;}
+${X} .gv-ingredient > select{grid-column:3!important;grid-row:1!important;min-height:36px!important;margin:0!important;}
+${X} .gv-ingredient-art{width:36px!important;height:36px!important;}
+${X} .gv-equipment .gv-equipment-art{width:52px!important;height:52px!important;}
+${X} .gv-equipment .gv-level{font-size:16px!important;line-height:1.2!important;}
+${X} .warehouse-item > b{font-size:15px!important;line-height:1.2!important;}
+/* ---------- Dialog (loot, votes, powers, enemy details, journal, Stats & gear) ---------- */
+${D}{width:calc(100% - 12px)!important;max-width:none!important;max-height:calc(100dvh - 12px)!important;overflow:auto!important;padding:10px!important;box-sizing:border-box!important;overscroll-behavior:contain;}
+${D} .dialog-head{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;margin:0 0 6px!important;padding:0!important;}
+${D} .dialog-head > div{flex:1 1 auto;min-width:0;}
+${D} .dialog-head h2{font-size:18px!important;line-height:1.2!important;margin:0!important;}
+${D} #retryDialogAction:not([hidden]){width:auto!important;flex:none;}
+${D} #dialogClose{flex:none;width:36px!important;height:36px!important;min-width:0!important;padding:0!important;}
+${D} #dialogBody .dialog-copy{font-size:13px!important;line-height:1.35!important;margin:0 0 6px!important;}
+${D} #dialogBody > div > .actions{display:flex!important;flex-wrap:wrap!important;gap:6px!important;margin:6px 0!important;}
+${D} #dialogBody > div > .actions button{flex:1 1 0;min-height:40px!important;padding:4px 10px!important;font-size:14px!important;margin:0!important;}
+/* Loot: small picture, "2 x Name", rarity under it, Claim on the right. The game's "Shared automatically among active
+   hunters" note must stay visible word for word: Dagorath Expedition Auto looks for it before it confirms shared loot. */
+${D} .loot-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:4px!important;margin:4px 0!important;}
+${D} .loot-card{display:grid!important;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"img name act" "img rar note";align-items:center;column-gap:8px;row-gap:0;padding:5px 8px!important;margin:0!important;min-height:0!important;}
+${D} .loot-card > *{grid-area:note;min-width:0;}
+${D} .loot-card > .hunt-item-image{grid-area:img;width:32px!important;height:32px!important;margin:0!important;max-width:none!important;}
+${D} .loot-card > strong{grid-area:name;font-size:14px!important;line-height:1.25!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+${D} .loot-card > .eyebrow{grid-area:rar;margin:0!important;}
+${D} .loot-card > small{grid-area:note;justify-self:end;font-size:11px!important;margin:0!important;white-space:nowrap;}
+${D} .loot-card > button{grid-area:act;justify-self:end;min-height:34px!important;padding:2px 12px!important;font-size:14px!important;margin:0!important;}
+/* Route votes and powers. */
+${D} .vote-option{padding:8px 10px!important;margin:0 0 6px!important;min-height:0!important;}
+${D} .vote-option small,${D} .vote-option em{font-size:13px!important;line-height:1.35!important;}
+${D} .power-choices{gap:6px!important;margin:0 0 6px!important;}
+${D} .power-choice{padding:8px 10px!important;min-height:0!important;}
+${D} .power-choice strong,${D} .vote-option strong{display:block;font-size:14px!important;}
+${D} .power-choice small{font-size:13px!important;}
+${D} #dialogBody h3{font-size:14px!important;margin:6px 0 4px!important;}
+/* Enemy and hunter details: name, HP and stats first with a small picture, then the attack buttons. */
+${D} .unit-inspection{display:flex!important;flex-direction:column!important;gap:6px!important;}
+${D} .unit-inspection > *{margin:0!important;}
+${D} .unit-inspection > .inspection-identity{order:-3;display:flex!important;flex-direction:row!important;align-items:center!important;gap:10px!important;text-align:left!important;}
+${D} .inspection-identity .inspection-picture{width:56px!important;height:56px!important;max-width:none!important;flex:none;object-fit:cover!important;border-radius:8px!important;margin:0!important;}
+${D} .inspection-identity .unit-object-art{width:56px!important;height:56px!important;flex:none;}
+${D} .inspection-identity h3{font-size:17px!important;margin:0 0 2px!important;}
+${D} .inspection-role{font-size:12px!important;}
+${D} .unit-inspection > .inspection-stats{order:-2;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important;}
+${D} .inspection-stats > div{padding:3px 6px!important;min-width:0;}
+${D} .inspection-stats small{font-size:10px!important;}
+${D} .inspection-stats strong{font-size:14px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;}
+${D} .enemy-inspection > .inspection-actions{order:-1;}
+${D} .inspection-actions h4,${D} .inspection-statuses h4{font-size:13px!important;margin:0 0 4px!important;}
+${D} .inspection-skills{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:4px!important;}
+${D} .inspection-skill{padding:6px 10px!important;min-height:0!important;text-align:left!important;}
+${D} .inspection-skill strong{font-size:14px!important;}
+${D} .inspection-skill small{font-size:12px!important;}
+${D} .inspection-skill span{display:block;font-size:12px!important;line-height:1.3!important;}
+${D} .inspection-statuses p{font-size:13px!important;margin:2px 0!important;}
+${D} .enemy-skill-list summary{min-height:32px;display:flex;align-items:center;font-size:14px!important;}
+${D} .enemy-skill-list p{margin:4px 0!important;font-size:13px!important;}
+${D} .inspection-lethal{font-size:13px!important;}
+/* Journal, class picker, results. */
+${D} .combat-log-note{font-size:12px!important;margin:0 0 4px!important;}
+${D} .combat-round summary{min-height:30px;font-size:13px!important;}
+${D} .combat-round li{font-size:13px!important;line-height:1.35!important;margin:1px 0!important;}
+${D} .class-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+${D} .class-choice{display:grid!important;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px;padding:6px 10px!important;text-align:left!important;min-height:0!important;}
+${D} .class-choice img{width:44px!important;height:44px!important;margin:0!important;}
+${D} .class-choice small{font-size:12px!important;}
+${D} #dialogBody .hunt-item-image{max-width:100%;}
+${D} .surrender-summary,${D} .surrender-actions{gap:6px!important;margin:6px 0!important;}
+${D} .surrender-note{font-size:12px!important;}
+
+/* ---------- desktop: two per row, the game's own popup size ---------- */
+${X} body.hunt-embedded .lodge-app{padding:0 14px!important;}
+${X} :is(.cards,.kit-grid,.gv-grid,.loot-awards-grid),${X} .warehouse-grid:has(> .warehouse-donation){grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
+${X} .lodge-roster,${X} .lodge-roster.party-portraits,${X} .hunt-loadout-columns{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+${D}{width:min(860px,calc(100% - 40px))!important;max-height:88dvh!important;padding:16px!important;}
+${D} :is(.loot-grid,.class-grid,.inspection-skills){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+/* Stored supplies: picture, name and rarity, amount. */
+${X} .warehouse-grid:has(> .warehouse-item){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+${X} .warehouse-item{display:grid!important;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:0 10px!important;padding:5px 10px!important;text-align:left!important;}
+${X} .warehouse-item > *{margin:0!important;}
+${X} .warehouse-item > div{display:flex;align-items:baseline;gap:8px;min-width:0;}
+${X} .warehouse-item > div > *{margin:0!important;}
+/* Visiting Masters: a 64px portrait beside the text. */
+${X} .gv-master{display:grid!important;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:2px 12px!important;}
+${X} .gv-master > *{grid-column:2;margin:0!important;}
+${X} .gv-master > .gv-master-portrait{grid-column:1;grid-row:1/span 3;align-self:start;width:64px!important;height:64px!important;border:0!important;border-radius:8px!important;}
+${X} .gv-master > .gv-button{grid-column:1/-1;margin-top:4px!important;}
+`;
+    }
+
+    // The Human Sanctuary popups on the event map (they are part of the map page, not of the frame).
+    function xpHostCss() {
+        const S = `html.${P}-xph dialog#destination.sanctuary-modal`;
+        return `
+/* the Human Sanctuary popups on the event map (shop, forge, blood crafting, achievements, collections, contracts,
+   leaderboards, rewards, guilds, caravans, Command Hall): short header, small pictures, one compact row per card. */
+${S} .sc-hero{height:auto!important;min-height:0!important;}
+${S} .sc-hero-copy{position:relative!important;inset:auto!important;padding:10px 60px 8px 12px!important;margin:0!important;max-width:none!important;}
+${S} .sc-hero-copy small{display:none!important;}
+${S} .sc-hero-copy h3{font-size:19px!important;line-height:1.2!important;margin:0!important;}
+${S} .sc-hero-copy p{font-size:12px!important;line-height:1.35!important;margin:2px 0 0!important;}
+${S} > .close{width:34px!important;height:34px!important;top:6px!important;right:6px!important;font-size:18px!important;}
+${S} .sc-content{padding:6px 10px 12px!important;}
+${S} .sc-toolbar{min-height:0!important;height:auto!important;margin:0!important;justify-content:flex-start!important;padding:2px 0 6px!important;font-size:13px!important;gap:6px!important;}
+${S} .sc-toolbar svg{width:15px!important;height:15px!important;}
+${S} .sc-tabs{gap:4px!important;margin:0 0 8px!important;padding:0 0 8px!important;}
+${S} .sc-tabs button{min-height:36px!important;padding:4px 6px!important;gap:5px!important;}
+${S} .sc-tabs svg{width:15px!important;height:15px!important;flex:none;}
+${S} :is(.sc-risk,.sc-muted){font-size:12px!important;line-height:1.4!important;margin:4px 0 8px!important;padding:0!important;border:0!important;}
+${S} .sc-section-title{font-size:17px!important;margin:8px 0 2px!important;}
+${S} .sc-grid{gap:6px!important;}
+${S} .sc-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;align-content:start!important;gap:1px 10px!important;padding:8px 12px!important;min-height:0!important;}
+${S} .sc-card > *{grid-column:1/-1!important;grid-row:auto!important;margin:0!important;min-width:0;}
+${S} .sc-card > h3{font-size:15px!important;line-height:1.25!important;}
+${S} .sc-card > p{font-size:13px!important;line-height:1.4!important;}
+${S} .sc-card > .sc-label{font-size:10px!important;line-height:1.4!important;}
+${S} .sc-card > progress{width:100%!important;height:5px!important;margin:3px 0!important;}
+${S} .sc-card > svg{display:none!important;}
+${S} .sc-card:has(> .sc-item-image){grid-template-columns:44px minmax(0,1fr) auto!important;}
+${S} .sc-card > .sc-item-image{grid-column:1!important;grid-row:1/span 2!important;width:44px!important;height:44px!important;}
+${S} .sc-card:has(> .sc-item-image) > .sc-label{grid-column:2/-1!important;grid-row:1!important;align-self:end;}
+${S} .sc-card:has(> .sc-item-image) > h3{grid-column:2/-1!important;grid-row:2!important;align-self:start;}
+${S} .sc-card > .sc-form{margin:4px 0 0!important;}
+${S} .sc-card .sc-action,${S} .sc-mount-card .sc-action{min-height:34px!important;padding:4px 14px!important;font-size:13px!important;}
+${S} .sc-card > .sc-action{justify-self:start;margin-top:4px!important;}
+/* Shop: price under the name, amount and Purchase on the right. */
+${S} .sc-card.sc-card-shop > .sc-item-image{grid-row:1/span 3!important;}
+${S} .sc-card.sc-card-shop > :is(.sc-label,h3,p){grid-column:2!important;}
+${S} .sc-card.sc-card-shop > p{grid-row:3!important;}
+${S} .sc-card.sc-card-shop > .sc-form{grid-column:3!important;grid-row:1/span 3!important;display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:6px!important;margin:0!important;}
+${S} .sc-card-shop .sc-form label{display:none!important;}
+${S} .sc-card-shop .sc-form input{width:48px!important;min-width:0!important;height:34px!important;min-height:0!important;padding:2px 6px!important;box-sizing:border-box!important;}
+/* Needed items and rewards: two per row. */
+${S} .sc-reward-items{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 10px!important;margin:4px 0 0!important;}
+${S} .sc-reward-item{gap:6px!important;padding:0!important;min-height:0!important;font-size:12px!important;}
+${S} .sc-reward-item .sc-item-image{width:28px!important;height:28px!important;flex:none;}
+${S} .sc-reward-item strong{flex:1;min-width:0;font-size:12px!important;line-height:1.2!important;}
+${S} .sc-reward-item span{font-size:12px!important;white-space:nowrap;}
+/* Leaderboards and rewards. */
+${S} .sc-own-standing{padding:6px 10px!important;margin:0 0 8px!important;gap:2px 10px!important;font-size:13px!important;}
+${S} .sc-rank-boards{gap:8px!important;}
+${S} .sc-rank-board{padding:8px!important;}
+${S} .sc-rank-board > h3{font-size:16px!important;line-height:1.25!important;margin:0 0 4px!important;}
+${S} .sc-rank-row{padding:4px 8px!important;min-height:0!important;gap:8px!important;}
+${S} .sc-rank-row .sc-avatar{width:30px!important;height:30px!important;}
+${S} .sc-rank-row > div > *{margin:0!important;line-height:1.3!important;}
+${S} .sc-reward-tier{padding:6px 8px!important;margin:0 0 6px!important;}
+${S} .sc-reward-tier > .sc-rank-ribbon{font-size:14px!important;padding:1px 8px!important;}
+/* Guilds: rank, emblem, name and tag on one line, the numbers under it. */
+${S} .sc-guild-podium{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
+${S} .sc-guild-standard{display:grid!important;grid-template-columns:auto 36px minmax(0,1fr) auto!important;align-items:center;gap:0 10px!important;padding:8px 10px!important;min-height:0!important;clip-path:none!important;text-align:left!important;margin:0!important;}
+${S} .sc-guild-standard > *{margin:0!important;}
+${S} .sc-guild-standard > .sc-rank-ribbon{grid-column:1;grid-row:1/span 2;font-size:14px!important;padding:2px 6px!important;min-width:26px;text-align:center;}
+${S} .sc-guild-standard > :is(.sc-guild-emblem,svg){grid-column:2;grid-row:1/span 2;width:36px!important;height:36px!important;}
+${S} .sc-guild-standard > .sc-label{grid-column:3/-1;grid-row:1;font-size:9px!important;}
+${S} .sc-guild-standard > h3{grid-column:3;grid-row:2;font-size:15px!important;line-height:1.25!important;}
+${S} .sc-guild-standard > .sc-guild-tag{grid-column:4;grid-row:2;font-size:12px!important;}
+${S} .sc-guild-stats{grid-column:1/-1;grid-row:3;display:grid!important;grid-template-columns:none!important;grid-auto-flow:column;grid-template-rows:auto auto;grid-auto-columns:minmax(0,1fr);gap:0 8px!important;padding:4px 0 0!important;margin:4px 0 0!important;}
+${S} .sc-guild-stats :is(dt,dd){margin:0!important;padding:0!important;text-align:left!important;font-size:12px!important;line-height:1.35!important;}
+${S} .sc-guild-stats dt{font-size:10px!important;opacity:.75;}
+/* Caravans. */
+${S} .sc-form.sc-confirmation{padding:8px 10px!important;margin:0 0 8px!important;gap:6px 10px!important;}
+${S} .sc-form.sc-confirmation label{font-size:12px!important;line-height:1.4!important;}
+${S} .sc-mount-choices{gap:6px!important;}
+${S} .sc-mount-card{padding:8px 10px!important;grid-template-columns:56px minmax(0,1fr)!important;gap:0 10px!important;min-height:0!important;}
+${S} .sc-mount-card .sc-mount-image{width:56px!important;height:64px!important;}
+${S} .sc-mount-card > *{margin:0!important;}
+${S} .sc-mount-card h3{font-size:15px!important;line-height:1.25!important;}
+${S} .sc-mount-card :is(p,.sc-price){font-size:13px!important;line-height:1.35!important;}
+${S} :is(.sc-grid,.sc-mount-choices,.sc-guild-podium){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
+${S} .sc-mount-card{display:grid!important;text-align:left!important;justify-items:start!important;align-content:start!important;}
+${S} .sc-mount-card > *{grid-column:2!important;grid-row:auto!important;}
+${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!important;align-self:start;}
+`;
+    }
+
+    // Display marks, re-applied after every render of the Lodge or the dialog.
+    function xpMark(rec) {
+        rec.timer = null;
+        const doc = rec.doc;
+        if (!doc.defaultView || !doc.body) return;
+        for (const roster of doc.querySelectorAll('.lodge-roster')) {
+            const n = roster.querySelectorAll(':scope > .empty-slot').length;
+            const text = n ? `＋ ${n} open place${n === 1 ? '' : 's'}` : '';
+            if (roster.getAttribute('data-vdc-open') !== text) roster.setAttribute('data-vdc-open', text);
+        }
+        xpRecipes(doc);
+        for (const card of doc.querySelectorAll('.hunt-card')) {
+            const item = !card.classList.contains('hunt-recipe') && !!card.querySelector(':scope > .quantity');
+            card.classList.toggle(`${P}-xp-item`, item);
+            if (item) card.classList.toggle(`${P}-xp-open`, xp.openItems.has(clean(card.querySelector(':scope > h3')?.textContent)));
+        }
+        // Guild Inventory, Donate materials: "136 owned / 1 points each" → data-vdc-own="136" for the short row.
+        for (const card of doc.querySelectorAll('.warehouse-donation')) {
+            const own = (clean(card.querySelector(':scope > small')?.textContent).match(/^([\d,]+)\s*owned/i) || [])[1] || '';
+            if (card.getAttribute('data-vdc-own') !== own) card.setAttribute('data-vdc-own', own);
+            card.classList.add(`${P}-xp-item`);
+            card.classList.toggle(`${P}-xp-open`, xp.openDonations.has(clean(card.querySelector(':scope > strong')?.textContent)));
+        }
+        // Loot results: open cards stay open when the list is drawn again (key: position + name).
+        doc.querySelectorAll('.loot-award-card').forEach((card, i) => {
+            card.classList.toggle(`${P}-xp-open`, xp.openAwards.has(`${i}:${clean(card.querySelector('h3')?.textContent)}`));
+        });
+    }
+
+    // Crafting. From the page only: each promotion recipe has a "piece to consume" list of the pieces you
+    // own. Per slot, the lowest-rarity recipe whose list has something is your next upgrade; recipes of a lower
+    // rarity with an empty list are upgrades you've done (the piece was used up). Higher tiers stay visible. A slot
+    // where no list has anything is finished (you own its top piece, since basic gear can't be crafted).
+    function xpRecipes(doc) {
+        doc.documentElement.classList.toggle(`${P}-xp-showall`, xp.showAll);
+        const cards = [...doc.querySelectorAll('.hunt-card.hunt-recipe')];
+        const slots = new Map();
+        for (const card of cards) {
+            const name = clean(card.querySelector(':scope > h3')?.textContent);
+            card.classList.toggle(`${P}-xp-open`, xp.openRecipes.has(name));
+            const btn = card.querySelector(':scope > .actions button');
+            card.classList.toggle(`${P}-xp-ready`, !!btn && !btn.disabled);
+            for (const span of card.querySelectorAll('.recipe-component > span')) {
+                const m = clean(span.textContent).match(/^([\d,]+)\s*\/\s*([\d,]+)/);
+                const q = m ? `${m[1]}/${m[2]}` : '';
+                if (q && span.getAttribute('data-vdc-qty') !== q) span.setAttribute('data-vdc-qty', q);
+            }
+            const label = card.querySelector(':scope > label.hunt-recipe-source');
+            const sel = label?.querySelector('select');
+            if (label) label.classList.toggle(`${P}-xp-nosrc`, !!sel && !sel.options.length);
+            card.classList.remove(`${P}-xp-past`);
+            if (!sel) continue;
+            const slot = (clean(card.querySelector(':scope > .hunt-kit-note')?.textContent).match(/\+0\s+(.+)$/i) || [])[1]?.toLowerCase() || '?';
+            const rank = XP_RARITY[clean(card.querySelector(':scope > .eyebrow')?.textContent).toLowerCase()] ?? 9;
+            if (!slots.has(slot)) slots.set(slot, []);
+            slots.get(slot).push({ card, rank, have: sel.options.length > 0 });
+        }
+        let past = 0;
+        for (const list of slots.values()) {
+            const next = Math.min(...list.filter(r => r.have).map(r => r.rank));      // Infinity: slot finished
+            for (const r of list) {
+                if (!r.have && r.rank < next) { r.card.classList.add(`${P}-xp-past`); past++; }
+            }
+        }
+        for (const row of doc.querySelectorAll('.filter-row')) {
+            const text = !past ? '' : xp.showAll ? `Hide ${past} done upgrade${past === 1 ? '' : 's'}`
+                : `${past} done upgrade${past === 1 ? '' : 's'} hidden · Show`;
+            if (row.getAttribute('data-vdc-hidden') !== text) row.setAttribute('data-vdc-hidden', text);
+        }
+    }
+
+    function xpAttach(doc) {
+        if (!xp.on || !doc || xp.docs.has(doc) || !doc.body || !doc.getElementById('huntBootstrap')) return;
+        if (doc.getElementById(`${P}-xp-style`)) return;        // another copy of this script already did it
+        const W = doc.defaultView;
+        const style = doc.createElement('style');
+        style.id = `${P}-xp-style`;
+        style.textContent = xpCss();
+        (doc.head || doc.documentElement).appendChild(style);
+        doc.documentElement.classList.add(`${P}-xp`);
+        const rec = { doc, style, obs: null, timer: null, click: null };
+        rec.obs = new W.MutationObserver(() => {
+            if (rec.timer === null) rec.timer = setTimeout(() => xpMark(rec), 60);
+        });
+        rec.obs.observe(doc.body, { childList: true, subtree: true });
+        // A click on a row opens or folds it. Links and buttons inside keep working.
+        rec.click = e => {
+            const t = e.target && e.target.nodeType === 1 ? e.target : e.target?.parentElement;
+            if (!t || t.closest('a, button, input, select, textarea, label, summary')) return;
+            const award = t.closest('.loot-award-card');
+            if (award) {
+                const key = `${[...doc.querySelectorAll('.loot-award-card')].indexOf(award)}:${clean(award.querySelector('h3')?.textContent)}`;
+                const open = award.classList.toggle(`${P}-xp-open`);
+                if (open) xp.openAwards.add(key); else xp.openAwards.delete(key);
+                return;
+            }
+            const card = t.closest(`.hunt-card.hunt-recipe, .hunt-card.${P}-xp-item, .warehouse-donation.${P}-xp-item`);
+            if (card) {
+                const name = clean(card.querySelector(':scope > h3, :scope > strong')?.textContent);
+                const open = !card.classList.contains(`${P}-xp-open`);
+                const set = card.classList.contains('hunt-recipe') ? xp.openRecipes
+                    : card.classList.contains('warehouse-donation') ? xp.openDonations : xp.openItems;
+                card.classList.toggle(`${P}-xp-open`, open);
+                if (open) set.add(name); else set.delete(name);
+                return;
+            }
+            const row = t.closest('.filter-row[data-vdc-hidden]');
+            if (row && row.getAttribute('data-vdc-hidden')) {
+                xp.showAll = !xp.showAll;
+                xpRecipes(doc);
+            }
+        };
+        doc.addEventListener('click', rec.click);
+        xp.docs.set(doc, rec);
+        xpMark(rec);
+    }
+
+    function xpDetach(rec) {
+        rec.obs?.disconnect();
+        clearTimeout(rec.timer);
+        const doc = rec.doc;
+        try {
+            doc.removeEventListener('click', rec.click);
+            rec.style.remove();
+            doc.documentElement.classList.remove(`${P}-xp`, `${P}-xp-showall`);
+            for (const cls of ['xp-open', 'xp-ready', 'xp-past', 'xp-nosrc', 'xp-item']) {
+                for (const n of doc.querySelectorAll(`.${P}-${cls}`)) n.classList.remove(`${P}-${cls}`);
+            }
+            for (const n of doc.querySelectorAll('[data-vdc-open], [data-vdc-qty], [data-vdc-hidden], [data-vdc-own]')) {
+                for (const a of ['data-vdc-open', 'data-vdc-qty', 'data-vdc-hidden', 'data-vdc-own']) n.removeAttribute(a);
+            }
+        } catch (_) { /* frame already gone */ }
+    }
+
+    // Host mode: the Lodge frame. A new frame is created each time the popup opens, and the frame reloads when
+    // the player switches practice mode, so every frame is hooked on load as well as checked right away.
+    function xpTryFrame(frame) {
+        let doc = null;
+        try { doc = frame.contentDocument; } catch (_) { return; }
+        if (doc && doc.readyState !== 'loading') xpAttach(doc);
+    }
+
+    function xpScanFrames() {
+        for (const [doc, rec] of xp.docs) {
+            if (doc === document) continue;
+            if (!doc.defaultView || !doc.documentElement?.isConnected) { rec.obs?.disconnect(); xp.docs.delete(doc); }
+        }
+        for (const frame of document.querySelectorAll('iframe.hunt-frame')) {
+            if (!frame[`${P}Hooked`]) {
+                frame[`${P}Hooked`] = true;
+                frame.addEventListener('load', () => xpTryFrame(frame));
+            }
+            xpTryFrame(frame);
+        }
+    }
+
+    function enableXp() {
+        if (xp.on || !(XP_HOST || XP_RUN)) return;
+        xp.on = true;
+        if (XP_RUN) xpAttach(document);
+        if (XP_HOST) {
+            document.documentElement.classList.add(`${P}-xph`);
+            xp.hostStyle = el('style');
+            xp.hostStyle.id = `${P}-xph-style`;
+            xp.hostStyle.textContent = xpHostCss();
+            (document.head || document.documentElement).appendChild(xp.hostStyle);
+            let t = null;
+            xp.hostObs = new MutationObserver(() => { if (t === null) t = setTimeout(() => { t = null; xpScanFrames(); }, 100); });
+            xp.hostObs.observe(document.body, { childList: true, subtree: true });
+            // A frame's document can be replaced without any change on this page (load is the main signal; this
+            // is the backup, and cheap: one query every 2 s while the desktop layout is on).
+            xp.poll = setInterval(xpScanFrames, 2000);
+            xpScanFrames();
+        }
+    }
+
+    function disableXp() {
+        if (!xp.on) return;
+        xp.on = false;
+        xp.hostObs?.disconnect();
+        clearInterval(xp.poll);
+        for (const rec of xp.docs.values()) xpDetach(rec);
+        xp.docs.clear();
+        xp.hostStyle?.remove();
+        document.documentElement.classList.remove(`${P}-xph`);
+        Object.assign(xp, { hostObs: null, hostStyle: null, poll: null });
+    }
+
+    // ------------------------------------------------- on / off
+    // The classes go on <body> as soon as it exists, so the big pictures don't flash; marks need the finished page.
+    let marked = false;
+    function mark() {
+        if (marked || !DESKTOP.matches || document.readyState === 'loading') return;
+        marked = true;
+        if (LAYOUT === 'cards') markCards();
+        if (/^items/.test(LAYOUT)) markItems();
+        if (PAGE === 'adventurers_guild') $$('.quest-row, .adv-shop-row').forEach(n => n.classList.add(`${P}-card`));
+        if (PAGE === 'guild_dungeon') markGuildDungeons();
+        if (PAGE === 'guild_dash') markOpenDungeons();
+        if (PAGE === 'event_page') enableSpinSkip();
+        enableXp();
+    }
+
+    function unmark() {
+        marked = false;
+        disableSpinSkip();
+        disableXp();
+        $$(`.${P}-iname`).forEach(n => n.remove());
+        for (const a of ['min', 'type']) $$(`[data-vdc-${a}]`).forEach(n => n.removeAttribute(`data-vdc-${a}`));
+        for (const c of ['card', 'done', 'open', 'pet', 'pet-acts', 'pet-copies', 'gd-desc', 'gd-open', 'gd-od']) {
+            $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
+        }
+    }
+
+    function apply() {
+        if (!document.body) return;
+        const on = DESKTOP.matches;
+        for (const c of classes) document.body.classList.toggle(c, on);
+        if (on) mark(); else unmark();
+    }
+
+    document.addEventListener('click', e => {
+        if (!DESKTOP.matches || !(e.target instanceof Element)) return;
+        if (e.target.closest('a, button, input, select, textarea, label')) return;
+        e.target.closest(`.${P}-card, body.${P}-dash .ny-gems-shop .ny-pack-card`)?.classList.toggle(`${P}-open`);
+    });
+
+    // At document-start even <html> may be missing: put the style in when it arrives, the classes when <body> does.
+    function begin() {
+        const root = document.documentElement;
+        if (root && !style.isConnected) { root.append(style); root.dataset.vdc = VERSION; }
+        if (document.body) apply();
+        return !!document.body;
+    }
+    if (!begin()) {
+        const wait = new MutationObserver(() => { if (begin()) wait.disconnect(); });
+        wait.observe(document, { childList: true, subtree: true });
+    }
+    // After the game's own DOMContentLoaded handlers.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(apply, 0));
+    DESKTOP.addEventListener('change', apply);
+})();
