@@ -1,6 +1,6 @@
 # Veyra userscripts
 
-Seven optional add-ons for the browser game Veyra (demonicscans.org / veyragame.com), for computer (Tampermonkey) and
+Eight optional add-ons for the browser game Veyra (demonicscans.org / veyragame.com), for computer (Tampermonkey) and
 iPhone (Stay). Pick any: each works on its own. They are made for manual play: most only show information, and the
 three that can send something to the game (Claim, joining from the Battle Panel, Collect Loot) do it only when you tap
 that button. Nothing plays, attacks or acts in the background.
@@ -11,6 +11,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 | --- | --- | --- | --- |
 | Veyra - Mobile Interface | 0.4.26 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
 | Veyra - Desktop Compact | 0.2.2 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
+| Veyra - Skip Animation | 0.1.0 | computer + iPhone | [veyra-skip-animation.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-skip-animation.user.js) |
 | Veyra - Active Wave Suite | 0.11.0 | computer + iPhone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.5.2 | computer + iPhone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
 | Veyra \| Guild Dungeon Suite | 0.4.5 | computer + iPhone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
@@ -22,6 +23,8 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 **Veyra - Mobile Interface**: Phone layout for Veyra (portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a compact mail chip, chat closes…
 
 **Veyra - Desktop Compact**: Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, expeditions and the other lists as short rows with small pictures; smaller tiles on the home page. Winter event: a "Skip…
+
+**Veyra - Skip Animation**: Winter event: a "Skip animation" button while the prize carousel spins. A tap shows the rewards at once. The prizes are already decided when the wheel starts; nothing is sent or changed.
 
 **Veyra - Active Wave Suite**: MY DMG, expected EXP, loot thresholds, expiry timers and Loot X EXP total for active_wave.php, plus one-tap Claim on graveyard cards with a Loot Gained popup (Close & refresh). Replaces the five standalone wave scripts.
 
