@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Desktop Compact
 // @namespace    veyra-local-tools
-// @version      0.2.2
+// @version      0.2.3
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @author       Onponmon
@@ -15,6 +15,9 @@
 // @noframes
 // ==/UserScript==
 /*
+ * 0.2.3 (2026-12-23, owner's screenshots) Pets: every card shows everything (info, Links, Promote, Ascend, sigils), four per
+ *   row, no click to open; eggs, orbs and ascension items five or six per row. Power Crystals: slots three per row with four
+ *   small crystal places, crystals four or more per row. Every other list that was two per row takes as many as fit.
  * 0.2.2 (2026-12-23, owner's screenshots) Home page: gem shop tiers one per row again (click a tier for its bonus and buy
  *   buttons), Game Menu at most eight per row. All Gates is the game's own again. PvP: only the Season Shop rows and shorter
  *   banners that keep the faces in view; the rest is the game's. Inventory: four items per row (five where there is nothing to
@@ -57,6 +60,9 @@
         event_page: 'evt', event_hunt: 'hunt', guild_dungeon: 'gd-hall', guild_dungeon_location: 'gd-floor', guild_dash: 'gd-guild' })).get(PAGE);
     if (!LAYOUT) return;
     const classes = LAYOUT.split(' ').map(c => `${P}-${c}`);
+
+    // As many equal columns as fit, none narrower than n px.
+    const fill = n => `repeat(auto-fill,minmax(min(100%,${n}px),1fr))`;
 
     const style = el('style');
     style.id = `${P}-style`;
@@ -249,44 +255,69 @@ body.${P}-inv #equipment-controls > div > div{min-width:0!important;}
 body.${P}-inv #equipment-controls > div > div:last-child{flex:none!important;}
 body.${P}-inv #equipment-controls label{display:none!important;}
 body.${P}-inv #equipment-controls :is(select,button){min-height:36px;}
-/* Pets: picture, name, level and stats, power, a thin EXP bar, and the Equip / Unequip button. Tap for the rest
-   (Links, Promote, Ascend, Awaken, sigils). */
+/* Pets: nothing folds. Picture (with the game's own info button), name, stats, power and EXP; under them the buttons and
+   the three sigil places, small. Buttons line up along a row because the text line takes the spare height. */
+body.${P}-petp .container{max-width:1280px!important;}
 body.${P}-petp h1{margin-top:4px!important;}
 body.${P}-petp > div:has(> a[href*="team="]){margin:6px 10px 0!important;gap:6px!important;}
 body.${P}-petp > div:has(> a[href*="team="]) > a{flex:1 1 0;min-width:0;padding:8px 4px!important;font-size:13px!important;text-align:center;}
-body.${P}-petp > div:has(> a[href*="qset="]){flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;}
+body.${P}-petp > div:has(> a[href*="qset="]){gap:6px!important;}
 body.${P}-petp > div:has(> a[href*="qset="]) > a{flex:none!important;padding:8px 10px!important;}
-body.${P}-petp .${P}-pet{position:relative!important;grid-template-columns:56px minmax(0,1fr)!important;cursor:pointer;}
-body.${P}-petp .${P}-pet > .${P}-iname{padding-right:78px;-webkit-line-clamp:1;}
-body.${P}-petp .${P}-pet:not(.${P}-open) > .label{padding-right:78px;}
-body.${P}-petp .${P}-pet > .label{font-size:12px!important;gap:0;word-spacing:-1px;}
-body.${P}-petp .${P}-pet > .pet-img-wrap{width:56px!important;height:56px!important;align-self:start;}
+body.${P}-petp .slot-box{width:calc((100% - 18.4px)/4)!important;}
+body.${P}-petp .${P}-pet{grid-template-columns:60px calc(50% - 69px) calc(50% - 3px);grid-template-rows:auto 1fr;align-items:start;gap:4px 6px!important;}
+body.${P}-petp .${P}-pet > .pet-img-wrap{grid-row:1/span 2;width:60px!important;height:60px!important;}
 body.${P}-petp .${P}-pet .pet-stars-overlay{font-size:10px!important;padding:0 4px!important;bottom:2px!important;line-height:1.3!important;}
 body.${P}-petp .${P}-pet :is(.pet-image-badges,.pet-race){display:none!important;}
-body.${P}-petp .${P}-pet > .label{display:block!important;}
-body.${P}-petp .${P}-pet .pet-power{font-size:12px!important;line-height:1.35!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-body.${P}-petp .${P}-pet .exp-top{font-size:11px!important;color:#9aa0be!important;line-height:1.3;}
-body.${P}-petp .${P}-pet .exp-bar{height:4px!important;margin:1px 0 0!important;}
+body.${P}-petp .${P}-pet .info-btn{width:20px!important;height:20px!important;top:2px!important;right:2px!important;font-size:11px!important;}
+body.${P}-petp .${P}-pet > .${P}-iname{grid-column:2/-1;font-size:13px;}
+body.${P}-petp .${P}-pet > .label{grid-column:2/-1;display:block!important;font-size:12px!important;word-spacing:-1px;}
+body.${P}-petp .${P}-pet > .label[data-vdc-type]::before{content:attr(data-vdc-type);display:block;word-spacing:0;color:#9aa0be;}
+body.${P}-petp .${P}-pet > .label > .pet-power{margin-top:2px!important;font-size:12px!important;line-height:16px!important;max-height:none!important;overflow:hidden!important;display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;height:48px!important;word-spacing:0;}
+body.${P}-petp .${P}-pet > .label > .exp-top{margin-top:2px!important;font-size:11px!important;color:#9aa0be!important;line-height:1.3;}
+body.${P}-petp .${P}-pet > .label > .exp-bar{height:4px!important;margin:1px 0 0!important;}
 body.${P}-petp .${P}-pet .exp-bar-inner{height:100%!important;}
-body.${P}-petp .${P}-pet:not(.${P}-open) :is(.info-btn,.levelup-row,.pet-sigils-panel,.${P}-pet-copies){display:none!important;}
-body.${P}-petp .${P}-pet:not(.${P}-open) .${P}-pet-acts{position:absolute;top:6px;right:8px;margin:0!important;}
-body.${P}-petp .${P}-pet:not(.${P}-open) .${P}-pet-acts > .btn:not(:first-child){display:none!important;}
-body.${P}-petp .${P}-pet.${P}-open > :not(.pet-img-wrap):not(.label):not(.${P}-iname){grid-column:1/-1;}
-body.${P}-petp .${P}-pet.${P}-open .pet-power{white-space:normal;}
-body.${P}-petp .${P}-pet .info-btn{width:22px!important;height:22px!important;}
-body.${P}-petp .${P}-pet.${P}-open .${P}-pet-acts{justify-content:flex-start!important;gap:6px!important;margin:6px 0 0!important;}
-body.${P}-petp .levelup-row{margin:6px 0 0!important;}
-body.${P}-petp .levelup-row .btn{min-height:34px!important;height:auto!important;}
-body.${P}-petp .pet-sigils-panel{margin-top:8px!important;padding:6px!important;}
-body.${P}-petp .pet-sigils-title{font-size:11px!important;margin:0 0 4px!important;}
-body.${P}-petp .pet-sigils-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;}
-body.${P}-petp .pet-sigil-slot{width:auto!important;min-width:0!important;min-height:40px!important;padding:4px!important;gap:5px!important;}
-body.${P}-petp .pet-sigil-orb{width:24px!important;height:24px!important;flex:none!important;}
+body.${P}-petp .${P}-pet > .label > .${P}-pet-copies{margin:-19px 0 5px!important;font-size:11px!important;line-height:14px!important;text-align:right!important;color:#9aa0be;}
+body.${P}-petp .${P}-pet > .pet-element-line{grid-column:2/-1;grid-row:2;align-self:start;justify-self:end;}
+body.${P}-petp .${P}-pet .pet-element-pill{padding:0 6px!important;gap:4px!important;font-size:10px!important;line-height:15px!important;}
+body.${P}-petp .${P}-pet .${P}-pet-acts{grid-column:1/-1;gap:6px!important;margin:2px 0 0!important;flex-wrap:nowrap!important;}
+body.${P}-petp .${P}-pet .${P}-pet-acts > .btn{flex:1 1 0;min-width:0;}
+body.${P}-petp .${P}-pet .btn{min-height:28px!important;height:auto!important;padding:3px 4px!important;font-size:12px!important;line-height:1.2!important;}
+body.${P}-petp .${P}-pet > .levelup-row{grid-column:1/-1;margin:0!important;}
+body.${P}-petp .${P}-pet > .levelup-row:has(+ .levelup-row){grid-column:1/3;}
+body.${P}-petp .${P}-pet > .levelup-row + .levelup-row{grid-column:3;}
+body.${P}-petp .${P}-pet .levelup-row .btn{width:100%!important;}
+body.${P}-petp .${P}-pet .pet-sigils-panel{grid-column:1/-1;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;}
+/* Pet Inventory: the game writes the buttons and sigils inside the text block. They reach back under the picture. */
+body.${P}-petp .${P}-pet > .label > :is(.${P}-pet-acts,.levelup-row,.pet-sigils-panel){order:0;clear:both;width:auto!important;margin:6px 0 0 -66px!important;}
+body.${P}-petp .${P}-pet > .label > .levelup-row:has(+ .levelup-row){float:left;width:calc(50% + 30px)!important;}
+body.${P}-petp .${P}-pet > .label > .levelup-row + .levelup-row{clear:none;margin-left:calc(50% - 30px)!important;}
+body.${P}-petp .pet-sigils-title{display:none!important;}
+body.${P}-petp .pet-sigils-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;}
+body.${P}-petp .pet-sigil-slot{width:auto!important;min-width:0!important;min-height:30px!important;padding:3px 4px!important;gap:4px!important;}
+body.${P}-petp .pet-sigil-orb{width:20px!important;height:20px!important;flex:none!important;font-size:12px!important;}
 body.${P}-petp .pet-sigil-copy{min-width:0;}
-body.${P}-petp .pet-sigil-copy > *{font-size:11px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-body.${P}-petp .empty.slot-box{display:flex!important;flex-direction:row!important;flex-wrap:wrap;justify-content:flex-start!important;gap:4px 8px!important;}
+body.${P}-petp .pet-sigil-copy > *{display:block;font-size:10px!important;line-height:1.15!important;white-space:normal!important;overflow:visible!important;}
+body.${P}-petp .pet-sigil-slot.empty-slot small{display:none!important;}
+body.${P}-petp .empty.slot-box{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:6px!important;}
 body.${P}-petp .empty.slot-box > *{margin:0!important;}
 body.${P}-petp .pet-gen-tag{padding:2px 8px!important;font-size:11px!important;}
+/* Eggs, element orbs, ascension items: name over count and button. */
+body.${P}-petp .slot-box:not(.${P}-pet,.empty){width:calc((100% - 24.5px)/5)!important;grid-template-columns:52px auto minmax(0,1fr) 22px;grid-template-rows:auto 1fr;column-gap:8px!important;}
+body.${P}-petp .slot-box.orb-card{width:calc((100% - 30.6px)/6)!important;}
+body.${P}-petp .slot-box:not(.${P}-pet,.empty) > img{grid-row:1/span 3;width:52px!important;height:52px!important;}
+body.${P}-petp .slot-box:not(.${P}-pet) > .${P}-iname{grid-column:2/4;align-self:start;font-size:13px;-webkit-line-clamp:3;}
+body.${P}-petp .slot-box:not(.${P}-pet) > div:has(> .info-btn){grid-column:4;align-self:start;}
+body.${P}-petp .slot-box:not(.${P}-pet) .info-btn{width:22px!important;height:22px!important;}
+body.${P}-petp .slot-box:not(.${P}-pet) > .pet-element-line{grid-column:2/-1;grid-row:2;align-self:start;}
+body.${P}-petp .slot-box:not(.${P}-pet) .pet-element-pill{padding:1px 7px!important;gap:5px!important;font-size:10px!important;}
+body.${P}-petp .slot-box:not(.${P}-pet) > :is(.qty-badge,.label){grid-row:3;align-self:center;}
+body.${P}-petp .slot-box:not(.${P}-pet) > .label{grid-column:3/-1;}
+body.${P}-petp .slot-box:not(.${P}-pet) > .label.${P}-same{display:none!important;}
+body.${P}-petp .slot-box:not(.${P}-pet) .btn{min-height:26px;padding:3px 10px!important;font-size:12px!important;}
+@media (max-width:1239px){
+body.${P}-petp .slot-box{width:calc((100% - 12.4px)/3)!important;}
+body.${P}-petp .slot-box:not(.${P}-pet,.empty),body.${P}-petp .slot-box.orb-card{width:calc((100% - 18.4px)/4)!important;}
+}
 /* Blacksmith: picture, name, stats and Forge on one line, the materials under it. */
 body.${P}-smith .container{padding:8px 10px!important;}
 body.${P}-smith .topbar{margin:0 0 6px!important;}
@@ -347,7 +378,7 @@ body.${P}-shop .pack-meta :is(.pack-gems,.pack-price){font-size:15px!important;}
 body.${P}-shop .pack-card > .pack-cta-row{grid-column:1/-1;display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important;margin:0!important;}
 body.${P}-shop .pack-cta{min-height:36px!important;padding:4px 8px!important;font-size:12px!important;line-height:1.25!important;margin:0!important;}
 /* Power Crystals: each equipment slot is one row with its four crystal places under it. */
-body.${P}-crys .page-wrap{padding:8px 10px!important;}
+body.${P}-crys .page-wrap{max-width:1400px!important;padding:8px 10px!important;}
 body.${P}-crys .top-actions{margin:0 0 6px!important;gap:6px!important;}
 body.${P}-crys .top-actions .btn{min-height:32px!important;padding:5px 10px!important;font-size:13px!important;}
 body.${P}-crys .hero{padding:10px 12px!important;gap:8px!important;margin:0 0 8px!important;}
@@ -370,16 +401,13 @@ body.${P}-crys .legend-ribbon{display:none!important;}
 body.${P}-crys .equipment-card.legendary strong{color:#ffd369;}
 body.${P}-crys .equipment-card > div:last-child{grid-column:2;grid-row:1;min-width:0;font-size:14px;line-height:1.35;}
 body.${P}-crys .equipment-card > div:last-child :is(strong,small){font-size:13px!important;}
-body.${P}-crys .stat-pills{display:inline-flex!important;gap:6px!important;margin:0 0 0 6px!important;}
+body.${P}-crys .stat-pills{display:flex!important;gap:8px!important;margin:0!important;}
 body.${P}-crys .stat-pills .pill{padding:0!important;border:0!important;background:none!important;font-size:12px!important;color:#b9bfda;}
-body.${P}-crys .slot-row{grid-column:1/-1;grid-row:2;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px!important;width:100%!important;margin:0!important;}
-body.${P}-crys .slot-btn{width:auto!important;height:38px!important;min-width:0!important;}
-body.${P}-crys .slot-btn img{height:32px!important;width:auto!important;max-width:100%;object-fit:contain;}
+body.${P}-crys .slot-row{grid-column:2;grid-row:2;display:flex!important;flex-wrap:nowrap!important;gap:5px!important;width:auto!important;margin:0!important;}
+body.${P}-crys .slot-btn{flex:none;width:32px!important;height:32px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:8px!important;overflow:hidden;}
+body.${P}-crys .slot-btn img{width:100%!important;height:100%!important;object-fit:cover;}
+body.${P}-crys .slot-btn small{font-size:9px!important;line-height:1.1;}
 body.${P}-crys .linked-thumb-row{display:none!important;}
-body.${P}-crys :is(.crystal-grid,.inactive-grid){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;}
-body.${P}-crys .crystal-card{padding:6px!important;min-width:0!important;gap:4px!important;}
-body.${P}-crys .crystal-image{width:64px!important;height:64px!important;min-height:0!important;margin:0 auto!important;padding:0!important;}
-body.${P}-crys .crystal-image img{width:64px!important;height:64px!important;}
 body.${P}-crys .crystal-card .star-badge{top:auto!important;bottom:0!important;padding:0 5px!important;font-size:10px!important;line-height:1.5!important;}
 body.${P}-crys .crystal-card .qty-chip{min-height:0!important;margin:0 auto!important;padding:1px 8px!important;font-size:12px!important;}
 body.${P}-crys .crystal-card .level-line span{font-size:12px!important;}
@@ -738,10 +766,10 @@ body.${P}-evt:has(#content > #court) .winter-podium img{width:56px!important;mar
    browser's fixed placement: the popup sat at the top of the page while you were further down. */
 body.${P}-evt dialog#popup:has(> #subject):modal{position:fixed!important;inset:0!important;margin:auto!important;}
 body.${P}-evt dialog#popup:has(> #subject){padding:14px!important;}
-body.${P}-evt dialog#popup:has(> #subject):has(.results){width:min(94vw,440px)!important;max-width:none!important;}
+body.${P}-evt dialog#popup:has(> #subject):has(.results){width:min(94vw,640px)!important;max-width:none!important;}
 body.${P}-evt dialog#popup:has(> #subject) > .over{display:block;margin-right:44px;}
 body.${P}-evt dialog#popup:has(> #subject) .results{grid-template-columns:minmax(0,1fr)!important;gap:4px!important;margin:0 0 8px!important;}
-body.${P}-evt dialog#popup:has(> #subject) .results:has(> :nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-evt dialog#popup:has(> #subject) .results:has(> :nth-child(2)){grid-template-columns:repeat(3,minmax(0,1fr))!important;}
 body.${P}-evt dialog#popup:has(> #subject) .results > div{display:grid!important;grid-template-columns:auto minmax(0,1fr);justify-items:start!important;align-items:center;gap:0 8px!important;padding:5px 8px!important;text-align:left!important;font-size:13px!important;line-height:1.25;}
 body.${P}-evt dialog#popup:has(> #subject) .results .icon{width:32px!important;height:32px!important;}
 #${P}-skip{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;min-height:44px;padding:10px 22px;border:1px solid #ffdc93;border-radius:22px;background:#132b45;color:#ffdb91;font:bold 14px/1.2 "Trebuchet MS",Verdana,sans-serif;box-shadow:0 4px 18px #000a;}
@@ -785,47 +813,66 @@ body.${P}-gd-guild .${P}-gd-od > div.muted{font-size:12px!important;}
 body.${P}-gd-guild .${P}-gd-od > div:last-child{grid-column:3;grid-row:1/span 2;display:flex!important;flex-wrap:nowrap!important;gap:6px!important;overflow:visible;}
 body.${P}-gd-guild .${P}-gd-od .btn{display:inline-flex;align-items:center;min-height:34px;padding:5px 12px!important;font-size:14px;line-height:1.2;margin:0!important;}
 
-/* ---------- desktop: two per row (the phone's landscape layout), readable widths ---------- */
-body.${P}-cards .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
-body.${P}-contest .tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+/* ---------- desktop: as many per row as fit, readable widths ---------- */
+body.${P}-cards .wrap{max-width:1280px!important;}
+body.${P}-cards .grid{grid-template-columns:${fill(340)}!important;align-items:start;}
+body.${P}-contest .tiles{grid-template-columns:${fill(320)}!important;}
 body.${P}-contest .tile{display:grid!important;grid-template-columns:120px minmax(0,1fr);align-items:center;}
 body.${P}-contest .tile .poster{width:120px!important;height:120px!important;aspect-ratio:auto!important;}
-body.${P}-oly :is(.damon-shop-grid,.brontes-picker-list){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
-body.${P}-petp .slot-box{width:calc(50% - 3px)!important;}
-body.${P}-smith .recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
-body.${P}-shop .panel > .grid,body.${P}-shop .packs-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
-body.${P}-crys :is(.equipment-grid,.crystal-grid,.inactive-grid){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-oly :is(.damon-shop-grid,.brontes-picker-list){grid-template-columns:${fill(300)}!important;}
+body.${P}-smith .card:has(.forge-count) > .forge{grid-column:1/-1;grid-row:4;margin-top:4px!important;}
+body.${P}-smith .forge:has(.forge-count) form{display:flex!important;align-items:center;gap:6px!important;margin:0!important;}
+body.${P}-smith .forge-count{display:flex!important;gap:4px!important;margin:0!important;}
+body.${P}-smith .forge-count > *{width:auto!important;min-width:32px!important;height:32px!important;min-height:0!important;margin:0!important;padding:2px 8px!important;font-size:13px!important;}
+body.${P}-smith .forge-count > input{width:52px!important;}
+body.${P}-smith .card:has(.forge-count) .forge-btn{flex:1 1 auto;min-height:32px;padding:4px 8px!important;}
+body.${P}-smith .recipe-grid{grid-template-columns:${fill(340)}!important;}
+body.${P}-shop .panel > .grid,body.${P}-shop .packs-grid{grid-template-columns:${fill(330)}!important;}
+body.${P}-crys .equipment-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+body.${P}-crys .crystal-grid{gap:6px!important;grid-template-columns:${fill(300)}!important;}
+body.${P}-crys .inactive-grid{gap:6px!important;grid-template-columns:${fill(230)}!important;}
+/* Wide enough: the four places stand beside the stats instead of under them. */
+@media (min-width:1300px){
+body.${P}-crys .slot-row{grid-row:1;align-self:end;justify-self:end;}
+}
 body.${P}-hub :is(.banner-img,.section-banner-img,.section-banner){height:96px!important;}
-body.${P}-prof .panel.section > .grid,body.${P}-gdir .gd-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
-body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .grid,body.${P}-relic .relic-row,body.${P}-deal .deal-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;}
+body.${P}-prof .panel.section > .grid{grid-template-columns:${fill(320)}!important;}
+body.${P}-gdir .gd-grid{grid-template-columns:${fill(380)}!important;}
+body:is(.${P}-bmer,.${P}-forge,.${P}-decr) .grid,body.${P}-relic .relic-row,body.${P}-deal .deal-grid{display:grid!important;grid-template-columns:${fill(320)}!important;align-items:start!important;}
 body.${P}-relic .relic-row[hidden]{display:none!important;}
 body.${P}-deal .deal-card.is-choice{grid-column:1/-1;}
 body.${P}-map .pin .icon{width:60px!important;height:60px!important;}
-body.${P}-evt:has(#content > #court) :is(#foes,.pass-offers){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.${P}-evt:has(#content > #court) :is(#foes,.pass-offers){grid-template-columns:${fill(350)}!important;}
 body.${P}-evt:has(#content > #court) #days{grid-template-columns:repeat(7,minmax(0,1fr))!important;}
-body.${P}-gd-hall .grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));}
+body.${P}-gd-hall .grid{display:grid!important;grid-template-columns:${fill(340)};}
 /* Guild page: the game squeezes the trophies to a sliver between three panels here; two panels per line, trophies on their own. */
 body.${P}-gd-guild .wrap > .row:has(> .guild-trophy-panel){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
 body.${P}-gd-guild .wrap > .row:has(> .guild-trophy-panel) > *{max-width:none!important;margin:0!important;}
 
 body.${P}-hub .page-inner{max-width:1180px!important;margin:0 auto!important;}
 body:is(.${P}-bmer,.${P}-forge) img.banner{display:block!important;width:100%!important;height:110px!important;min-height:0!important;object-fit:cover!important;}
-body.${P}-petp > div:is(:has(> a[href*="team="]),:has(> a[href*="qset="])){max-width:1000px;margin:6px auto 0!important;flex-wrap:wrap!important;justify-content:center!important;}
+body.${P}-petp > div:is(:has(> a[href*="team="]),:has(> a[href*="qset="])){max-width:1280px!important;margin:6px auto 0!important;flex-wrap:wrap!important;justify-content:center!important;}
 
 body.${P}-relic .relic-hero h1,body.${P}-gdir .gd-hero h1{font-size:26px!important;line-height:1.2!important;margin:4px 0!important;}
 body.${P}-deal .shell{max-width:1180px!important;margin:0 auto!important;}
 body.${P}-adv .quest-row{grid-template-columns:minmax(0,1fr)!important;}
 body.${P}-bp .level-card{width:116px!important;min-width:116px!important;}
 /* Crystals: picture, level or count, buttons on the right. */
-body.${P}-crys .crystal-card{display:grid!important;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px!important;padding:6px 10px!important;min-height:0!important;}
-body.${P}-crys :is(.crystal-image,.crystal-image img){width:52px!important;height:52px!important;margin:0!important;}
+body.${P}-crys .crystal-card{display:grid!important;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:4px 10px!important;padding:6px 8px!important;min-height:0!important;min-width:0!important;}
+body.${P}-crys :is(.crystal-image,.crystal-image img){width:52px!important;height:52px!important;min-height:0!important;margin:0!important;padding:0!important;}
+body.${P}-crys .crystal-card .crystal-image{grid-row:1/span 2;}
 body.${P}-crys .crystal-card .level-line{justify-content:flex-start!important;margin:0!important;}
 body.${P}-crys .crystal-card .qty-chip{margin:0!important;justify-self:start;}
 body.${P}-crys .crystal-card :is(form,.card-actions){margin:0!important;}
+body.${P}-crys .crystal-card .card-actions{display:flex!important;flex-wrap:nowrap!important;gap:5px!important;}
+body.${P}-crys .crystal-card .card-actions > *{flex:0 1 auto;width:auto!important;min-width:0;}
+body.${P}-crys .crystal-card .btn{min-height:28px!important;padding:3px 10px!important;font-size:12px!important;white-space:nowrap;}
+body.${P}-crys .inactive-grid .crystal-card{grid-template-columns:52px minmax(0,1fr) auto;}
+body.${P}-crys .inactive-grid .crystal-image{grid-row:1;}
 
 /* ---------- battle page: smaller monster and loot pictures ---------- */
 body.${P}-battle #monsterImage{width:auto!important;max-width:100%!important;height:auto!important;max-height:220px!important;object-fit:contain!important;}
-body.${P}-battle .loot-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;}
+body.${P}-battle .loot-row{display:grid!important;grid-template-columns:${fill(300)};gap:6px!important;}
 body.${P}-battle .loot-card{width:auto!important;padding:6px 8px!important;align-items:center;}
 body.${P}-battle .loot-img-wrap{flex:0 0 44px!important;width:44px!important;height:44px!important;}
 body.${P}-battle .loot-desc{display:none!important;}
@@ -836,7 +883,7 @@ body.${P}-battle .skill-icon-wrap{width:36px!important;height:36px!important;}
 /* Rows are the shared ground of three scripts (dungeon/floor-contract.md): style only. Rows the Guild Dungeon Suite has
    enhanced keep its own one-per-line grid, which needs the width. */
 body.${P}-gd-floor img.loc-banner{height:140px!important;aspect-ratio:auto!important;object-fit:cover!important;object-position:center 40%;}
-body.${P}-gd-floor .panel:has(> .mon):not(:has(.v-gddlt-enhanced)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;align-items:start;}
+body.${P}-gd-floor .panel:has(> .mon):not(:has(.v-gddlt-enhanced)){display:grid;grid-template-columns:${fill(320)};gap:6px 8px;align-items:start;}
 body.${P}-gd-floor .panel:has(> .mon) > :not(.mon){grid-column:1/-1;}
 body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced){margin:0!important;padding:8px!important;align-items:flex-start;}
 body.${P}-gd-floor .mon:not(.v-gddlt-enhanced) > img{width:48px!important;height:48px!important;}
@@ -865,14 +912,18 @@ body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .muted:has(> a.btn){marg
             if (name && !$(`:scope > .${P}-iname`, box)) box.appendChild(el('div', `${P}-iname`, name));
             const label = $(':scope > .label', box);
             const pet = $(':scope > .pet-img-wrap', box);
-            const type = pet ? clean($('.pet-rarity-flare', pet)?.textContent)
+            const type = pet ? [...$$('.pet-image-badges > *', pet), $(':scope > .pet-race b', box)].map(n => clean(n?.textContent)).filter(Boolean).join(' · ')
                 : clean($(':scope > .equipment-type-badge', box)?.textContent);
             if (label && type) label.dataset.vdcType = type;
             // Inventory: the type stands next to the count ("x3 Boots"), above ATK and DEF.
             const count = PAGE === 'inventory' && type && label && $$(':scope > div', label).find(d => /^x\s*[\d,.]+$/i.test(clean(d.textContent)));
             if (count) count.dataset.vdcType = type;
-            if (!pet) continue;
-            box.classList.add(`${P}-card`, `${P}-pet`);
+            if (!pet) {
+                // Ascension items repeat their name where the others have a button.
+                if (PAGE === 'pets' && label && name && clean(label.textContent) === name) label.classList.add(`${P}-same`);
+                continue;
+            }
+            box.classList.add(`${P}-pet`);
             for (const d of $$('div', box)) {
                 if ($(':scope > .btn', d) && !d.matches('.levelup-row')) d.classList.add(`${P}-pet-acts`);
                 else if (!d.children[1] && /^copies\s*:/i.test(clean(d.textContent))) d.classList.add(`${P}-pet-copies`);
@@ -1151,7 +1202,7 @@ ${X} .gv-button{min-height:34px!important;padding:4px 12px!important;font-size:1
 ${X} .guild-service,${X} .guild-service-section{padding:8px!important;margin:8px 0!important;}
 ${X} .guild-service h3,${X} .guild-service-section h3{font-size:15px!important;margin:0 0 6px!important;}
 /* Long text-only lists (Elite hunting records: "Name / N defeated"): two columns of short lines. */
-${X} .guild-service-section:has(> p + p + p + p){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;}
+${X} .guild-service-section:has(> p + p + p + p){display:grid!important;grid-template-columns:${fill(280)};column-gap:10px;}
 ${X} .guild-service-section:has(> p + p + p + p) > :not(p){grid-column:1/-1;}
 ${X} .guild-service-section:has(> p + p + p + p) > p{font-size:13px!important;line-height:1.3!important;margin:0!important;padding:3px 0!important;border-bottom:1px solid rgba(255,255,255,.07);}
 ${X} .warehouse-grid{gap:4px!important;}
@@ -1321,14 +1372,14 @@ ${D} #dialogBody .hunt-item-image{max-width:100%;}
 ${D} .surrender-summary,${D} .surrender-actions{gap:6px!important;margin:6px 0!important;}
 ${D} .surrender-note{font-size:12px!important;}
 
-/* ---------- desktop: two per row, the game's own popup size ---------- */
+/* ---------- desktop: as many per row as fit, the game's own popup size ---------- */
 ${X} body.hunt-embedded .lodge-app{padding:0 14px!important;}
-${X} :is(.cards,.kit-grid,.gv-grid,.loot-awards-grid),${X} .warehouse-grid:has(> .warehouse-donation){grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
-${X} .lodge-roster,${X} .lodge-roster.party-portraits,${X} .hunt-loadout-columns{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+${X} :is(.cards,.kit-grid,.gv-grid,.loot-awards-grid),${X} .warehouse-grid:has(> .warehouse-donation){grid-template-columns:${fill(300)}!important;align-items:start;}
+${X} .lodge-roster,${X} .lodge-roster.party-portraits,${X} .hunt-loadout-columns{grid-template-columns:${fill(290)}!important;}
 ${D}{width:min(860px,calc(100% - 40px))!important;max-height:88dvh!important;padding:16px!important;}
-${D} :is(.loot-grid,.class-grid,.inspection-skills){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+${D} :is(.loot-grid,.class-grid,.inspection-skills){grid-template-columns:${fill(250)}!important;}
 /* Stored supplies: picture, name and rarity, amount. */
-${X} .warehouse-grid:has(> .warehouse-item){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+${X} .warehouse-grid:has(> .warehouse-item){display:grid!important;grid-template-columns:${fill(240)}!important;}
 ${X} .warehouse-item{display:grid!important;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:0 10px!important;padding:5px 10px!important;text-align:left!important;}
 ${X} .warehouse-item > *{margin:0!important;}
 ${X} .warehouse-item > div{display:flex;align-items:baseline;gap:8px;min-width:0;}
@@ -1420,7 +1471,7 @@ ${S} .sc-mount-card .sc-mount-image{width:56px!important;height:64px!important;}
 ${S} .sc-mount-card > *{margin:0!important;}
 ${S} .sc-mount-card h3{font-size:15px!important;line-height:1.25!important;}
 ${S} .sc-mount-card :is(p,.sc-price){font-size:13px!important;line-height:1.35!important;}
-${S} :is(.sc-grid,.sc-mount-choices,.sc-guild-podium){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;}
+${S} :is(.sc-grid,.sc-mount-choices,.sc-guild-podium){display:grid!important;grid-template-columns:${fill(290)}!important;align-items:start;}
 ${S} .sc-mount-card{display:grid!important;text-align:left!important;justify-items:start!important;align-content:start!important;}
 ${S} .sc-mount-card > *{grid-column:2!important;grid-row:auto!important;}
 ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!important;align-self:start;}
@@ -1636,7 +1687,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         disableXp();
         $$(`.${P}-iname`).forEach(n => n.remove());
         for (const a of ['min', 'type']) $$(`[data-vdc-${a}]`).forEach(n => n.removeAttribute(`data-vdc-${a}`));
-        for (const c of ['card', 'done', 'open', 'pet', 'pet-acts', 'pet-copies', 'gd-desc', 'gd-open', 'gd-od']) {
+        for (const c of ['card', 'done', 'open', 'pet', 'pet-acts', 'pet-copies', 'same', 'gd-desc', 'gd-open', 'gd-od']) {
             $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
         }
     }
