@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.26
+// @version      0.4.27
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -152,6 +152,8 @@
  * 0.4.26 (12/23): expedition loot dialog: the game's "Shared automatically among active hunters" note is shown on each
  *        shared drop again (small, under the name; rarity on the right). Dagorath Expedition Auto only confirms shared loot
  *        when it can see that text on two cards, and this layout hid it.
+ * 0.4.27 (12/26, user request): 1000-stamina chip (World Breaker Slash) next to 200 in the wave sheet and on battle
+ *        pages; a tap presses the game's own 200 button with the 1000 values. Not added when a 1000 button is already there.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -163,6 +165,7 @@
  *  - Floating buttons are hidden and opened from the sheet by clicking the game's own
  *    (hidden) button, so their drawers and handlers stay untouched.
  *  - "Close & refresh" only reloads the page.
+ *  - 1000-stamina chip (0.4.27): on a tap it presses the game's own 200 button with the 1000 values; no request of ours.
  *  - Battle page: attack buttons are the game's own (relabelled with CSS only); the heal
  *    row and the Claim Loot button are moved; info sections are folded with CSS.
  * Active only on phones (max-width 600px, or landscape at most 500px tall on a touch screen); everything is undone
@@ -173,7 +176,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.26';
+    const VERSION = '0.4.27';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -432,7 +435,7 @@ ${C} > .vws-slot-loot .vws-detail,${C} > .vws-slot-loot .vws-note{flex:1 1 100%!
 #${P}-sheet .qol-select-actions .btn{flex:1 1 0;min-height:34px!important;height:34px;margin:0!important;
   padding:0 8px!important;font-size:13px!important;line-height:1!important;}
 #${P}-sheet #vws-warning{margin:0!important;}
-#${P}-sheet .qol-attacks{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+#${P}-sheet .qol-attacks{display:grid!important;grid-template-columns:repeat(var(--${P}-qn,5),minmax(0,1fr))!important;
   gap:6px!important;margin:0!important;}
 #${P}-sheet .qol-attacks::before{content:'⚡ Quick Join & Attack · stamina per target';grid-column:1/-1;
   font-size:11px;opacity:.75;}
@@ -1680,7 +1683,7 @@ ${T} .${P}-atk > .${P}-atk-btn{box-sizing:border-box!important;margin:0!importan
   padding:4px 2px!important;font-size:0!important;line-height:1.15!important;display:flex!important;
   flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;
   white-space:nowrap!important;overflow:hidden!important;}
-${T} .${P}-atk-btn::before{content:attr(data-vmi-name);font-size:11px;font-weight:600;max-width:100%;
+${T} .${P}-atk-btn::before{content:attr(data-vmi-name);font-size:var(--${P}-atk-fs,11px);font-weight:600;max-width:100%;
   overflow:hidden;text-overflow:ellipsis;}
 ${T} .${P}-atk-btn::after{content:attr(data-vmi-cost);font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;}
 /* While the game locks the buttons (1 s), its spinner (also ::after) replaces the cost. */
@@ -1876,7 +1879,7 @@ ${B} .monster-container{grid-template-columns:repeat(2,minmax(0,1fr))!important;
 #${P}-sheet .${P}-hbtn,#${P}-dock .${P}-hbtn{height:34px;}
 #${P}-sheet .qol-attacks::before{display:none;}
 #${P}-sheet .btnQuickJoinAttack{min-height:38px!important;}
-/* Collapsed: Select visible / Clear on the left, the five attack buttons on the right, the timing bar under them. */
+/* Collapsed: Select visible / Clear on the left, the attack buttons on the right, the timing bar under them. */
 #${P}-sheet:not([data-open="1"]) .qol-top{display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;
   column-gap:8px!important;row-gap:4px!important;}
 #${P}-sheet:not([data-open="1"]) .qol-top > .qol-filters{grid-column:1;grid-row:1;}
@@ -2174,6 +2177,73 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
         fire(input, 'change');
     }
 
+    // ---------------------------------------- 1000-stamina attack (0.4.27)
+    //
+    // World Breaker Slash (skill -5, 1000 stamina) is in the game's own attack code, but most pages show no button
+    // for it. Our chip never builds a request: on a tap it gives the game's 200-stamina button the 1000 values,
+    // presses it, and puts its values back in the same task (the game reads them at the start of its click handler).
+    // The game then joins, attacks, locks its buttons and shows the result as usual; its server has the final say.
+    // Nothing is added when the page (or the Active Wave Suite) already has a 1000 button.
+
+    function pressAs(lender, values) {
+        const old = Object.keys(values).map(k => [k, lender.getAttribute(k)]);
+        try {
+            for (const k of Object.keys(values)) lender.setAttribute(k, values[k]);
+            lender.click();
+        } finally {
+            for (const [k, v] of old) { if (v === null) lender.removeAttribute(k); else lender.setAttribute(k, v); }
+        }
+    }
+
+    let quickLock = null;
+    function addQuick1000(panel) {
+        const host = $('.qol-attacks', panel);
+        const lender = host && $('.btnQuickJoinAttack[data-skill-id="-4"]', host);
+        if (!lender) return;
+        if (!$('.btnQuickJoinAttack[data-skill-id="-5"]', host)) {
+            const b = make('button', 'btn btnQuickJoinAttack', '⚡ Quick Join & Attack (1000)');
+            b.type = 'button';
+            b.dataset.skillId = '-5';
+            b.dataset.stam = '1000';
+            b.style.cssText = lender.style.cssText;
+            b.addEventListener('click', event => {
+                event.stopImmediatePropagation();
+                if (lender.disabled) return;
+                // Up to 10 targets at 1000 each: ask first when the shown stamina can't cover them all.
+                const n = Math.min($$('.pickMonster:checked').length, MAX_SELECTED);
+                const have = num($('#stamina_span')?.textContent);
+                if (n && have != null && have < n * 1000 &&
+                    !window.confirm(`${n} × 1,000 stamina = ${(n * 1000).toLocaleString('en-US')}, but you have ${have.toLocaleString('en-US')}. Attack anyway?`)) return;
+                pressAs(lender, { 'data-skill-id': '-5', 'data-stam': '1000' });
+            });
+            lender.insertAdjacentElement('afterend', b);
+            // The game disables only its own buttons while it works through the targets; follow them.
+            const sync = () => { b.disabled = lender.disabled; b.style.opacity = lender.style.opacity; };
+            quickLock?.disconnect();
+            quickLock = new MutationObserver(sync);
+            quickLock.observe(lender, { attributes: true, attributeFilter: ['disabled', 'style'] });
+            sync();
+        }
+        host.style.setProperty(`--${P}-qn`, String($$('.btnQuickJoinAttack', host).length));
+    }
+
+    function addBattle1000(host) {
+        const lender = $(':scope > .attack-btn[data-skill-id="-4"]', host);
+        if (!lender || $('.attack-btn[data-skill-id="-5"]', host)) return;
+        const b = btMake('button', 'attack-btn', 'World Breaker Slash (1000 STAMINA)');
+        b.type = 'button';
+        b.dataset.skillId = '-5';
+        b.dataset.skillName = 'World Breaker Slash (1000 STAMINA)';
+        b.dataset.stamCost = '1';
+        b.disabled = lender.disabled;
+        b.addEventListener('click', event => {
+            event.stopImmediatePropagation();
+            if (!lender.isConnected || lender.disabled) return;
+            pressAs(lender, { 'data-skill-id': '-5', 'data-skill-name': b.dataset.skillName });
+        });
+        lender.insertAdjacentElement('afterend', b);
+    }
+
     // --------------------------------------------------------- bottom sheet
 
     function proxy(id) { const b = document.getElementById(id); if (b) b.click(); }
@@ -2249,6 +2319,7 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
         document.body.append(sheet);
         ui = Object.assign(ui, { sheet, sub, filters, more, pop, body, chatItem: pop.querySelector('[data-proxy="gcw_toggle"]') });
 
+        if (panel) addQuick1000(panel);
         if (mode === 'attack') {
             move(panel, body);
         } else if (mode === 'loot') {
@@ -2629,6 +2700,7 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
     function setupAttacks(els) {
         const host = els.buttons;
         if (!host) return [];
+        addBattle1000(host);
         const btns = $$(':scope > .attack-btn', host).filter(b => !b.classList.contains('skill-slot'));
         if (!btns.length) return [];
         const names = btns.map(b => clean(b.dataset.skillName || b.textContent).replace(/\([^)]*\)/g, '').trim() || 'Attack');
@@ -2639,6 +2711,7 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
         btns.forEach((b, i) => {
             let name = names[i];
             if (strip && name.includes(' ')) name = name.split(' ').slice(0, -1).join(' ');
+            if (/^world breaker/i.test(name)) name = 'Breaker'; // six across: the full name doesn't fit
             let cost = STAM_COST[b.dataset.skillId];
             if (cost == null) {
                 const m = clean(b.textContent).match(/\(\s*([\d,]+)\s*STAM/i);
@@ -2650,6 +2723,7 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
         });
         btMark(host, `${P}-atk`);
         host.style.setProperty(`--${P}-atk-n`, String(Math.min(btns.length, 6)));
+        host.style.setProperty(`--${P}-atk-fs`, btns.length > 5 ? '10px' : '11px');
         return btns;
     }
 

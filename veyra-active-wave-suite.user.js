@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Veyra - Active Wave Suite
 // @namespace    veyra-local-tools
-// @version      0.11.0
+// @version      0.12.0
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js
 // @author       Onponmon
-// @description  MY DMG, expected EXP, loot thresholds, expiry timers and Loot X EXP total for active_wave.php, plus one-tap Claim on graveyard cards with a Loot Gained popup (Close & refresh). Replaces the five standalone wave scripts.
+// @description  MY DMG, expected EXP, loot thresholds, expiry timers and Loot X EXP total for active_wave.php, plus one-tap Claim on graveyard cards with a Loot Gained popup (Close & refresh) and a 1000-stamina button in Wave Multi Targets. Replaces the five standalone wave scripts.
 // @match        https://demonicscans.org/active_wave.php*
 // @match        https://www.demonicscans.org/active_wave.php*
 // @match        https://veyragame.com/active_wave.php*
@@ -28,7 +28,12 @@
  * loads that card's battle page in a hidden frame and presses the game's own "Claim Loot"
  * button there, so the game sends its own request. Inside that frame only, the game's
  * loot response is read (passed through unchanged) to fill the Loot Gained popup.
- * One claim per tap, queued one at a time. No joins, attacks, batches or automation.
+ * One claim per tap, queued one at a time.
+ * 0.12.0: Wave Multi Targets gets a sixth button, "Quick Join & Attack (1000)", and the six
+ * wrap their text to share one row on desktop. One user tap presses the game's own 200 button
+ * with the 1000 values (World Breaker Slash, skill -5), so the game sends its own join and
+ * attack requests. Not added when a 1000 button is already there (the game's own, or the
+ * Mobile Interface's). No other joins or attacks, no automation.
  * The popup's "Close & refresh" reloads the page (EXP bar, counts); nothing else reloads.
  * Never reorders or clones .monster-card nodes (native Loot X uses DOM order).
  * No page globals on the wave page, no GM_* APIs.
@@ -57,7 +62,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.11.0';
+    const VERSION = '0.12.0';
     const P = 'vws';
     if (!document.body || document.getElementById(`${P}-style`)) return;
 
@@ -597,6 +602,8 @@
 #${P}-lootx .${P}-lx-total{color:#f4ddff!important;font-variant-numeric:tabular-nums;}
 #${P}-lootx .${P}-lx-status{color:#b7a4c9!important;font-size:10px!important;}
 #${P}-lootx.is-partial{border-style:dashed!important;}
+#waveQolPanel .qol-attacks .btnQuickJoinAttack{white-space:normal;min-width:0;text-align:center;line-height:1.25;}
+@media (min-width:601px){#waveQolPanel .qol-attacks .btnQuickJoinAttack{flex:1 1 0;max-width:220px;}}
 
 #${P}-warning{display:flex!important;flex-wrap:wrap!important;gap:4px 10px!important;
   align-items:center!important;justify-content:space-between!important;box-sizing:border-box!important;
@@ -1034,6 +1041,47 @@
             const anchor = parent && buttons.every(b => b.parentElement === parent) ? parent : buttons[0];
             anchor.insertAdjacentElement('beforebegin', warning);
         }
+    }
+
+    // ------------------------------------------------ 1000-stamina button (0.12.0)
+
+    let quickLock = null;
+
+    function ensureQuick1000() {
+        const panel = document.getElementById('waveQolPanel');
+        const lender = panel?.querySelector('.btnQuickJoinAttack[data-skill-id="-4"]');
+        if (!lender || panel.querySelector('.btnQuickJoinAttack[data-skill-id="-5"]')) return;
+        const b = el('button', 'btn btnQuickJoinAttack', '⚡ Quick Join & Attack (1000)');
+        b.type = 'button';
+        b.dataset.skillId = '-5';
+        b.dataset.stam = '1000';
+        b.style.cssText = lender.style.cssText;
+        b.addEventListener('click', event => {
+            event.stopImmediatePropagation();
+            if (lender.disabled) return;
+            // Up to 10 targets at 1000 each: ask first when the shown stamina can't cover them all.
+            const n = Math.min(document.querySelectorAll('.pickMonster:checked').length, MAX_SELECTED);
+            const have = num(document.getElementById('stamina_span')?.textContent);
+            if (n && have !== null && have < n * 1000 &&
+                !window.confirm(`${n} × 1,000 stamina = ${fmt.format(n * 1000)}, but you have ${fmt.format(have)}. Attack anyway?`)) return;
+            // The game's handler reads these two values before its first await, so they can go straight back.
+            const { skillId, stam } = lender.dataset;
+            try {
+                lender.dataset.skillId = '-5';
+                lender.dataset.stam = '1000';
+                lender.click();
+            } finally {
+                lender.dataset.skillId = skillId;
+                lender.dataset.stam = stam;
+            }
+        });
+        lender.insertAdjacentElement('afterend', b);
+        // The game disables only its own buttons while it works through the targets; follow them.
+        const sync = () => { b.disabled = lender.disabled; b.style.opacity = lender.style.opacity; };
+        quickLock?.disconnect();
+        quickLock = new MutationObserver(sync);
+        quickLock.observe(lender, { attributes: true, attributeFilter: ['disabled', 'style'] });
+        sync();
     }
 
     function updateWarning() {
@@ -1807,6 +1855,7 @@
         for (const e of entries) renderCard(e);
 
         ensureSettings();
+        ensureQuick1000();
         ensureWarning();
         attachModal();
         const lootxKeys = renderLootX();

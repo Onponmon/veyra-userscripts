@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Veyra - Battle Panel Suite
 // @namespace    veyra-wilderness-navigator
-// @version      0.5.2
+// @version      0.6.0
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js
-// @description  A panel on every wave and guild dungeon battle for viewing and joining the other monsters in the area: previous / current / next encounter cards, monster-type chips (the whole wave or floor, one type, or a jump to another type), tap to join and open, timers or HP, damage-based loot previews. Tap a loot icon for its details. Sends a request to the game only when you tap a card (join).
+// @description  Adds a World Breaker Slash (1000 stamina) button to battles that stop at 200. A panel on every wave and guild dungeon battle for viewing and joining the other monsters in the area: previous / current / next encounter cards, monster-type chips (the whole wave or floor, one type, or a jump to another type), tap to join and open, timers or HP, damage-based loot previews. Tap a loot icon for its details. Sends a request to the game only when you tap a card (join).
 // @match        https://demonicscans.org/battle.php*
 // @match        https://www.demonicscans.org/battle.php*
 // @match        https://veyragame.com/battle.php*
@@ -15,6 +15,10 @@
 // ==/UserScript==
 
 /*
+ * 0.6.0 (owner request 2026-12-26): "World Breaker Slash (1000 STAMINA)" button after the 200 one on every battle page
+ *    that has a 200 button but no 1000 one (waves, guild dungeons, event bosses). One click = one attack: it presses the
+ *    game's own 200 button with the 1000 values, so the game sends its own request and its server decides whether the
+ *    monster allows it. Not added when the game or the Mobile Interface already shows a 1000 button. Works without the panel.
  * 0.5.2 (owner request 2026-12-04, from the Dagorath review): a page read whose reply has no address (another
  *    script's fetch replacement answering from its cache, e.g. the Dagorath AEngine on guild_dungeon_location.php)
  *    no longer throws "Invalid URL" and breaks the dungeon roster refresh; the requested address is used instead,
@@ -90,7 +94,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.5.2';
+  const VERSION = '0.6.0';
   const ROOT = 'vwn02-root';
   const KEY = 'vwn02-settings';             // Preserve v0.2/v0.2.1 settings.
   const TIMER_KEY = 'vwn02-timers';          // Preserve existing timer cache.
@@ -102,6 +106,40 @@
   // Phones and touch screens: no dragging, no saved position (the panel stays where the layout puts it).
   const TOUCH = window.matchMedia('(max-width: 600px), (pointer: coarse)');
   if (document.getElementById(ROOT)) return;
+
+  // 0.6.0: the 1000-stamina button (same trick as the Mobile Interface 0.4.27 / Active Wave Suite 0.12.0).
+  function addBreaker(host) {
+    const lender = host.querySelector(':scope > .attack-btn[data-skill-id="-4"]');
+    if (!lender || host.querySelector('.attack-btn[data-skill-id="-5"]')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'attack-btn';           // the game locks every .attack-btn for a second after a hit
+    b.textContent = b.dataset.skillName = 'World Breaker Slash (1000 STAMINA)';
+    b.dataset.skillId = '-5';
+    b.dataset.stamCost = '1';
+    b.disabled = lender.disabled;
+    b.addEventListener('click', event => {
+      event.stopImmediatePropagation();
+      if (!lender.isConnected || lender.disabled) return;
+      // The game reads both values at the start of its click handler, so they go straight back.
+      const { skillId, skillName } = lender.dataset;
+      try {
+        lender.dataset.skillId = '-5';
+        lender.dataset.skillName = b.dataset.skillName;
+        lender.click();
+      } finally {
+        lender.dataset.skillId = skillId;
+        lender.dataset.skillName = skillName;
+      }
+    });
+    lender.insertAdjacentElement('afterend', b);
+  }
+  const attackBar = document.querySelector('.battle-actions-buttons');
+  if (attackBar) {
+    addBreaker(attackBar);
+    // The Mobile Interface takes its own button away when the window gets wide.
+    new MutationObserver(() => addBreaker(attackBar)).observe(attackBar, { childList: true });
+  }
 
   // The wave this battle belongs to, from the page's own link back to the wave list.
   function areaOf(href, base) {
