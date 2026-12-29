@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.27
+// @version      0.4.28
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -154,6 +154,10 @@
  *        when it can see that text on two cards, and this layout hid it.
  * 0.4.27 (12/26, user request): 1000-stamina chip (World Breaker Slash) next to 200 in the wave sheet and on battle
  *        pages; a tap presses the game's own 200 button with the 1000 values. Not added when a 1000 button is already there.
+ * 0.4.28 (12/29, user request): PvP match, Solo: the whole battle on one screen. Fighters as short cards side by side
+ *        (landscape: you, controls, enemy), turn / tokens / timer on one row, the three buttons on one row, the log takes
+ *        what is left and scrolls inside. Hidden because it is on the page twice: title, "#1", target, class bar, the two
+ *        status badges. Sizes follow the screen height (short phones a bit smaller). Party matches unchanged. A small panel floating above the bar can reserve room (--vmi-float-h).
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -176,7 +180,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.27';
+    const VERSION = '0.4.28';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -1077,10 +1081,75 @@ body.${P}-pvp .achievement-tier{font-size:9px!important;padding:2px 8px!importan
 body.${P}-pvp .achievement-progress-line{margin-top:2px!important;font-size:11px!important;}
 body.${P}-pvp .achievement-bar{height:5px!important;margin:2px 0!important;}
 body.${P}-pvp .achievement-actions{margin-top:4px!important;}
-/* PvP match: the fighter cards are only as tall as what is in them. */
-body.${P}-pvpb .formation--solo .pSlot{min-height:0!important;height:auto!important;}
-body.${P}-pvpb .formation--solo .pSlot > :is(.emptyResource,.fighterEffectHint:empty){display:none!important;}
-body.${P}-pvpb .formation--solo .pSlot .pfp{width:52px!important;height:52px!important;}
+/* PvP match, Solo (0.4.28; the game's body.solo-duel-test): the whole battle on one screen. Party matches: the game's own layout.
+   Hidden because it is on the page twice: the title (bottom bar), "#1", your target and class bar (fighter cards), the two status badges (buttons, note). */
+body.${P}-pvpb.solo-duel-test .wrap{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"ally enemy" "control control" "logs logs"!important;
+  grid-template-rows:auto auto minmax(0,1fr)!important;gap:8px!important;max-width:none!important;margin:0!important;padding:0 8px!important;box-sizing:border-box;
+  --room:calc(100px + var(--${P}-sheet-h,0px) + var(--${P}-float-h,0px) + 14px);min-height:calc(100vh - var(--room))!important;}   /* 100px: the page's top padding; 74px in landscape */
+/* Sizes follow the screen height: --s goes from 0px (620px and less) to 8px (720px and more; landscape 330 to 410px). svh stays
+   the same when the browser bars slide away, so nothing jumps while scrolling. */
+body.${P}-pvpb.solo-duel-test{--s:8px;}
+@supports (height:100svh){body.${P}-pvpb.solo-duel-test{--s:clamp(0px,calc((100svh - 620px) * .08),8px);}}
+@supports (height:100dvh){body.${P}-pvpb.solo-duel-test .wrap{min-height:calc(100dvh - var(--room))!important;}}
+body.${P}-pvpb.solo-duel-test .wrap > .topbar{position:absolute!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%);}
+body.${P}-pvpb.solo-duel-test #mobileDuelTimerSlot{display:none!important;}
+body.${P}-pvpb.solo-duel-test :is(#topTeamCard,#bottomTeamCard,#battleControlCard,#battleLogCard){margin:0!important;min-width:0!important;border-radius:14px!important;}
+body.${P}-pvpb.solo-duel-test :is(#topTeamCard,#bottomTeamCard,#battleControlCard){height:auto!important;min-height:0!important;}
+body.${P}-pvpb.solo-duel-test :is(#topTeamCard,#bottomTeamCard,#battleControlCard) > .card-h{display:none!important;}
+body.${P}-pvpb.solo-duel-test :is(#topTeamCard,#bottomTeamCard) > .card-b{display:flex!important;flex-direction:column!important;align-items:stretch!important;height:100%!important;min-height:0!important;padding:0!important;box-sizing:border-box!important;}
+body.${P}-pvpb.solo-duel-test :is(#topTeamCard,#bottomTeamCard) > .card-b::before{display:none!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo{display:grid!important;flex:1 1 auto;grid-template-columns:minmax(0,1fr)!important;width:100%!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .pSlot{display:grid!important;grid-template-columns:calc(32px + var(--s)) auto minmax(0,1fr)!important;grid-template-rows:auto auto auto auto 1fr!important;
+  grid-template-areas:"pic name name" "pic state hint" "hp hp hp" "adv adv adv" "foot foot foot"!important;gap:0 8px!important;align-items:center!important;justify-items:stretch!important;
+  width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;padding:8px!important;border-radius:13px!important;box-sizing:border-box!important;transform:none!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .pSlot > :is(.emptyResource,.fighterEffectHint:empty){display:none!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .pfp{grid-area:pic;width:calc(32px + var(--s))!important;height:calc(32px + var(--s))!important;margin:0!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .uname{grid-area:name;display:block!important;width:auto!important;max-width:none!important;min-height:0!important;font-size:13px!important;line-height:1.3!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis;}
+body.${P}-pvpb.solo-duel-test .formation--solo .fighterMeta{grid-area:state;width:auto!important;min-height:0!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .numtag{display:none!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .fighterState{font-size:10px!important;line-height:1.4;}
+body.${P}-pvpb.solo-duel-test .formation--solo .fighterEffectHint{grid-area:hint;display:block!important;width:auto!important;min-height:0!important;font-size:10px!important;line-height:1.4!important;text-align:right!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis;}
+body.${P}-pvpb.solo-duel-test .formation--solo .hpWrap{grid-area:hp;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"amt pct" "bar bar";align-items:baseline;width:auto!important;max-width:none!important;margin:7px 0 0!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .hpText{display:contents!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .hpText > :first-child{display:none!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .hpText > :last-child{grid-area:pct;font-size:11px;font-weight:800;color:#c9d3e6;}
+body.${P}-pvpb.solo-duel-test .formation--solo .hpAmount{grid-area:amt;justify-content:flex-start!important;flex-wrap:nowrap!important;margin:0!important;font-size:12px!important;line-height:1.35;white-space:nowrap;}
+body.${P}-pvpb.solo-duel-test .formation--solo .hpBar{grid-area:bar;height:8px!important;margin:3px 0 0!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .advUnit{grid-area:adv;display:block!important;width:auto!important;max-width:none!important;min-height:0!important;margin:5px 0 0!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .advMeter{height:4px!important;margin-top:2px!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .fighterFooter{grid-area:foot;align-self:end;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:7px 0 0!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .fighterFooter .tokChip{display:block!important;flex:none;width:auto!important;font-size:13px!important;white-space:nowrap;}
+body.${P}-pvpb.solo-duel-test .formation--solo .fighterFooter small{display:inline!important;margin-left:4px;font-size:10px!important;}
+body.${P}-pvpb.solo-duel-test .formation--solo .fighterFooter .effectBtn{flex:0 1 108px;width:auto!important;min-height:0!important;height:calc(30px + var(--s) * .5)!important;margin:0!important;padding:0 8px!important;border-radius:10px!important;font-size:11px!important;}
+body.${P}-pvpb.solo-duel-test #battleControlCard > .card-b{gap:0!important;padding:8px!important;}
+body.${P}-pvpb.solo-duel-test .actionRow{display:grid!important;grid-template-columns:minmax(0,1fr) auto 40px!important;gap:8px!important;align-items:stretch!important;}
+body.${P}-pvpb.solo-duel-test .turnBox{grid-column:1!important;grid-row:1!important;min-width:0!important;gap:0!important;justify-content:center!important;padding:2px 10px!important;border-radius:10px!important;}
+body.${P}-pvpb.solo-duel-test .turnBox .turnLbl{display:none!important;}
+body.${P}-pvpb.solo-duel-test .turnBox .turnVal{font-size:14px!important;line-height:1.3!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body.${P}-pvpb.solo-duel-test .turnBox #turnMeta{font-size:11px!important;line-height:1.3!important;}
+body.${P}-pvpb.solo-duel-test .combatTokenPanel{grid-column:2!important;grid-row:1!important;min-width:0!important;justify-content:center!important;align-items:center!important;padding:2px 10px!important;border-radius:10px!important;}
+body.${P}-pvpb.solo-duel-test .combatTokenPanel > :is(.lbl,#targetHint),body.${P}-pvpb.solo-duel-test #advancedResourcePill{display:none!important;}
+body.${P}-pvpb.solo-duel-test .tokenValueWrap{gap:6px!important;margin:0!important;align-items:center!important;}
+body.${P}-pvpb.solo-duel-test .tokenValueWrap::after{content:"tokens";font-size:10px;color:rgba(224,242,255,.6);}
+body.${P}-pvpb.solo-duel-test .tokenOrb{width:18px!important;height:18px!important;box-shadow:none!important;}
+body.${P}-pvpb.solo-duel-test .combatTokenPanel :is(.val,#myTokens){font-size:18px!important;line-height:1.1!important;}
+body.${P}-pvpb.solo-duel-test .timer{grid-column:3!important;grid-row:1!important;position:static!important;width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;margin:0!important;font-size:15px!important;box-shadow:0 0 0 2px rgba(0,242,255,.10)!important;}
+body.${P}-pvpb.solo-duel-test #attackBtn{grid-column:1/-1!important;width:100%!important;min-height:0!important;height:calc(40px + var(--s) * .5)!important;margin:0!important;padding:0 10px!important;font-size:13px!important;box-shadow:none!important;}
+body.${P}-pvpb.solo-duel-test #noteText{min-height:0!important;margin:6px 0 0!important;padding:0!important;font-size:11.5px!important;line-height:1.35!important;text-align:center;}
+body.${P}-pvpb.solo-duel-test .ctrlRow{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px!important;margin:7px 0 0!important;}
+body.${P}-pvpb.solo-duel-test .ctrlRow > .badge{display:none!important;}
+body.${P}-pvpb.solo-duel-test .ctrlRow > button{width:auto!important;min-width:0!important;height:calc(34px + var(--s) * .75)!important;min-height:0!important;margin:0!important;padding:0 4px!important;border-radius:10px!important;font-size:10.5px!important;line-height:1.2!important;letter-spacing:.02em!important;white-space:normal!important;}
+body.${P}-pvpb.solo-duel-test #battleLogCard > .card-h{min-height:0!important;padding:6px 12px!important;}
+body.${P}-pvpb.solo-duel-test #battleLogCard .card-title{font-size:12px!important;}
+body.${P}-pvpb.solo-duel-test #battleLogCard .card-h .badge{padding:2px 8px!important;font-size:10px!important;}
+/* The log takes the rest of the screen (at least 80 to 90px) and scrolls inside; an entry is two lines at most (a tap on it opens the game's details), the time without the date. */
+body.${P}-pvpb.solo-duel-test #battleLogCard{display:flex!important;flex-direction:column!important;}
+body.${P}-pvpb.solo-duel-test #battleLogCard > .card-h{flex:none;}
+body.${P}-pvpb.solo-duel-test #battleLogCard > .card-b{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;gap:0!important;padding:6px!important;}
+body.${P}-pvpb.solo-duel-test .logBox{flex:1 1 0!important;height:auto!important;min-height:calc(80px + var(--s) * 1.25)!important;max-height:none!important;padding:2px 6px!important;border-radius:10px!important;box-sizing:border-box;}
+body.${P}-pvpb.solo-duel-test .logLine{align-items:baseline!important;gap:8px!important;padding:4px 2px!important;border-radius:0!important;transform:none!important;}
+body.${P}-pvpb.solo-duel-test .logText{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal!important;overflow:hidden!important;overflow-wrap:anywhere;line-height:1.35;}
+body.${P}-pvpb.solo-duel-test .logTime{display:flex!important;justify-content:flex-end;flex:0 0 46px;width:46px;overflow:hidden;font-size:10.5px!important;-webkit-mask-image:linear-gradient(90deg,transparent 3px,#000 6px);mask-image:linear-gradient(90deg,transparent 3px,#000 6px);}
 
 /* Adventurer's Guild: a quest is its title, objective and reward; tap for the story. Shop and ranks: short rows. */
 body.${P}-adv .quests-header{gap:4px!important;margin:0 0 6px!important;}
@@ -1584,7 +1653,7 @@ ${B} .player-resources .res-fill{border-radius:4px!important;box-shadow:none!imp
 #${P}-chat-shield[hidden]{display:none!important;}
 
 /* ---------- battle bottom bar (0.4.0) ---------- */
-body.${P}-dk{padding-bottom:calc(var(--${P}-sheet-h,0px) + 14px)!important;}
+body.${P}-dk{padding-bottom:calc(var(--${P}-sheet-h,0px) + var(--${P}-float-h,0px) + 14px)!important;}
 body.${P}-dk #nav_fab,body.${P}-dk #openQuickSetDrawerBtn,body.${P}-dk #openBattleDrawerBtn,body.${P}-dk #gcw_toggle{display:none!important;}
 body.${P}-dk #gcw_container{bottom:calc(var(--${P}-sheet-h,0px) + 8px)!important;}
 #${P}-dock{position:fixed;left:0;right:0;bottom:0;z-index:9990;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;
@@ -1873,6 +1942,11 @@ html.${P}-phone .gtb-right{flex:0 1 46%!important;width:auto!important;}
 html.${P}-phone .gtb-exp{min-width:0!important;}
 ${B} .monster-container{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 #${P}-sheet,#${P}-dock{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));}
+body.${P}-pvpb.solo-duel-test .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr)!important;grid-template-areas:"ally control enemy" "logs logs logs"!important;}
+body.${P}-pvpb.solo-duel-test .wrap{--room:calc(74px + var(--${P}-sheet-h,0px) + 14px);}
+@supports (height:100svh){body.${P}-pvpb.solo-duel-test{--s:clamp(0px,calc((100svh - 330px) * .1),8px);}}
+body.${P}-pvpb.solo-duel-test .logBox{min-height:90px!important;}
+body.${P}-pvpb.solo-duel-test .ctrlRow > button{font-size:clamp(9px,1.35vw,10.5px)!important;letter-spacing:0!important;}
 #${P}-sheet .${P}-grab{height:10px;}
 #${P}-sheet .${P}-grab::before{margin:3px auto;}
 #${P}-sheet .${P}-head{min-height:36px;}

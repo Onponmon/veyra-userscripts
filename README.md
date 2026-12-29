@@ -11,7 +11,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 | Piece | Version | Runs on | Install |
 | --- | --- | --- | --- |
-| Veyra - Mobile Interface | 0.4.27 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
+| Veyra - Mobile Interface | 0.4.28 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
 | Veyra - Desktop Compact | 0.2.3 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
 | Veyra - Skip Animation | 0.1.0 | computer + iPhone | [veyra-skip-animation.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-skip-animation.user.js) |
 | Veyra - Active Wave Suite | 0.12.0 | computer + iPhone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
