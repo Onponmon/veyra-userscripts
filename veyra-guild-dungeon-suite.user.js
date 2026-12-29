@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Veyra | Guild Dungeon Suite
 // @namespace    https://veyragame.com/
-// @version      0.6.0
+// @version      0.7.1
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @author       Onponmon
@@ -21,10 +21,25 @@
 // Keep existing localStorage and sessionStorage keys for migration.
 // Do not enable the three legacy scripts alongside this suite.
 //
+// v0.7.1 (2026-12-29, owner's notes on 0.7.0):
+//  - The search box is gone (phones autocorrect monster names; the dropdown has them all).
+//  - Phones: Target item always shows under the monster dropdown, with Filters beside it. Filters now folds only Hide
+//    pictures, Reset view and the status line with Refresh.
+//
+// v0.7.0 (2026-12-29, owner's notes on 0.6.0):
+//  - The monster and item dropdowns know each other: with an item picked, monsters that drop it get a check mark and the
+//    others a cross (and can't be picked); the same for items with a monster picked. "All" always works. Monsters whose
+//    loot table hasn't been read stay unmarked. The item now narrows every group, not only Available to Join.
+//  - While a filter is on, Available to Join turns green (some to join), yellow (all have too little HP left for the
+//    item's damage requirement) or red (none left). Loot Available is always gold.
+//  - Order: In Combat, Available to Join, Loot Available (Dead), Dead. Looted monsters join the rest under Dead; empty
+//    groups disappear, so a cleared floor shows only Dead.
+//  - Desktop: five larger cards per row, as wide as the wave pages. Search beside the monster list, item list below.
+//
 // v0.6.0 (2026-12-29, owner's test of 0.5.0 on desktop and phone):
 //  - One column at every width. Location / Party and Guild Damage (Top 10) are buttons next to the game's Loot All; each
 //    opens the game's own panel as a small pop-up (click away, x or Esc closes it). On desktop the page is up to 1600px
-//    wide, with the location picture across it.
+//    wide (1406px since 0.7.0), with the location picture across it.
 //  - One monster dropdown (like Wave Multi Targets) instead of a button per monster type. Hide dead is gone.
 //  - All groups start folded; the ones you open stay open on that floor. "Did Not Join" is now "Dead (not joined)";
 //    a living monster you can't join gets its own group, shown only when there is one.
@@ -416,7 +431,7 @@
      const bar = el('div');
      bar.id = `${KEY}-toolbar`;
 
-     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.6.0'));
+     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.7.1'));
 
      statusEl = el('span', `${KEY}-status`, `${joined.length}/${allCards.length} joined`);
      statusEl.setAttribute('role', 'status');
@@ -837,7 +852,7 @@
    });
  })();
 
-// MODULE 3: Monster Navigator v0.4.0 (0.6.0: monster dropdown, groups start folded, phone rows in portrait)
+// MODULE 3: Monster Navigator v0.5.0 (0.7.0: marks in the monster list, heading colours, looted under Dead)
 // Moves and restyles the game's own rows; never clones or deletes them. Sends nothing: "Loot these N" only tells
 // Direct Loot which encounters are on screen.
 (() => {
@@ -864,11 +879,10 @@
 
   const groups = [
     {id:'combat', label:'⚔️ In Combat'},
-    {id:'loot', label:'🎁 Loot Available'},
     {id:'join', label:'🎯 Available to Join'},
-    {id:'locked', label:'🔒 Can’t Join', rare:true},   // living but not joinable: shown only when there is one
-    {id:'done', label:'✅ Looted'},
-    {id:'dead', label:'💀 Dead (not joined)'}
+    {id:'locked', label:'🔒 Can’t Join'},   // living but not joinable
+    {id:'loot', label:'🎁 Loot Available (Dead)'},
+    {id:'dead', label:'💀 Dead'}
   ];
 
   const normalize = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -878,8 +892,7 @@
     const pills = pillTexts(card);
     const joined = pills.includes('joined');
     if (card.classList.contains('dead') || pills.includes('dead')) {
-      if (!joined) return 'dead';
-      return pills.includes('not looted') ? 'loot' : 'done';
+      return joined && pills.includes('not looted') ? 'loot' : 'dead';
     }
     if (joined) return 'combat';
     return pills.includes('not joined') && !pills.some(p => /ineligible|locked|unavailable|cannot join/.test(p))
@@ -939,8 +952,8 @@
   // View preferences: per floor in this tab (sessionStorage). Hide pictures is kept for every floor (localStorage).
   const STORAGE_KEY = `${KEY}:view:v3:${instance}:${hall}`;
   const PICTURES_KEY = `${KEY}:hide-pictures`;
-  let hidePictures = false, search = '', type = '', filtersOpen = false;
-  let lootTarget = '', lootMatches = new Set();
+  let hidePictures = false, type = '', filtersOpen = false;
+  let lootTarget = '', drops = new Set(), unread = new Set(), low = new Set();   // from Targeted Loot
   let batch = null;
   // Every group starts folded. A floor with a single monster (a boss room) has nothing to sort, so its group opens.
   const startOpen = id => cards.length === 1 && classify(cards[0]) === id;
@@ -973,14 +986,13 @@
     ${R} button { font:inherit; margin:0; padding:7px 12px; border:1px solid #3a3c55; border-radius:10px; background:#2a2b3a; color:#fff; cursor:pointer; }
     ${R} button:disabled { opacity:.5; cursor:default; }
     ${R} button[aria-pressed="true"] { border-color:#ffd369; color:#ffd369; }
-    ${R} input, ${R} select { font:inherit; min-width:0; padding:7px 10px; border:1px solid #3a3c55; border-radius:10px; background:#121522; color:#fff; }
-    ${R} .${KEY}-search { flex:1 1 130px; }
+    ${R} select { font:inherit; min-width:0; padding:7px 10px; border:1px solid #3a3c55; border-radius:10px; background:#121522; color:#fff; }
     ${R} .${KEY}-more { display:none; }
     ${R} .${KEY}-pick { position:relative; display:block; min-width:0; }
     ${R} .${KEY}-pick > span { display:none; }
     ${R} .${KEY}-pick > select { width:100%; }
     ${R} .${KEY}-ctl > .${KEY}-pick { flex:1 1 200px; }
-    ${R} .${KEY}-tools { flex:4 1 560px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-width:0; }
+    ${R} .${KEY}-tools { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-width:0; }
     ${R} button.${KEY}-these { display:block; width:calc(100% - 16px); margin:8px 8px 0; background:#302819; border-color:#c59b48; color:#f2d591; font-weight:700; }
 
     ${R} .${KEY}-section { margin-top:10px; border:1px solid #343d54; border-radius:10px; background:#151b29; overflow:hidden; }
@@ -988,13 +1000,21 @@
     ${R} .${KEY}-section > summary::-webkit-details-marker { display:none; }
     ${R} .${KEY}-section > summary::before { content:'▸'; color:#b2bdd8; }
     ${R} .${KEY}-section[open] > summary::before { content:'▾'; }
+    ${R} .${KEY}-section[data-tone="good"] > summary { background:#17442c; box-shadow:inset 4px 0 #35d56e; }
+    ${R} .${KEY}-section[data-tone="warn"] > summary { background:#4a3c12; box-shadow:inset 4px 0 #ffd24a; }
+    ${R} .${KEY}-section[data-tone="none"] > summary { background:#4d1f26; box-shadow:inset 4px 0 #ff6b74; }
+    ${R} .${KEY}-section[data-group="loot"] > summary { background:#c9952f; color:#1b1404; }
+    ${R} .${KEY}-section[data-group="loot"] > summary::before, ${R} .${KEY}-section[data-group="loot"] .${KEY}-count { color:inherit; }
+    ${R} .${KEY}-note { font-size:12px; font-weight:400; }
+    ${R} option.is-yes { background:#17442c; color:#d3f8df; }
+    ${R} option.is-no { background:#4d1f26; color:#d9a9ae; }
     ${R} .${KEY}-count { margin-left:auto; color:#d5dcef; font-variant-numeric:tabular-nums; }
     ${R} .${KEY}-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; padding:8px; }
     ${R} .${KEY}-section.is-empty .${KEY}-items { display:none; }
 
     ${R} .${KEY}-items > .mon { display:flex!important; flex-direction:column!important; flex-wrap:nowrap!important; align-items:stretch!important; gap:4px!important; margin:0!important; padding:6px!important; min-width:0; }
     ${R} .${KEY}-items > .mon.dead { opacity:1; }
-    ${R} [data-group="done"] .mon.dead, ${R} [data-group="dead"] .mon.dead { opacity:.72; }
+    ${R} [data-group="dead"] .mon.dead { opacity:.72; }
     ${R} .${KEY}-items > .mon > img { width:100%!important; height:auto!important; max-width:none!important; aspect-ratio:3/2; align-self:auto!important; object-fit:cover; object-position:50% 22%; border-radius:8px; }
     ${R}.${KEY}-nopics .${KEY}-items > .mon > img { display:none!important; }
     ${R} .${KEY}-col { display:contents!important; }
@@ -1013,14 +1033,25 @@
     ${R} .mon .${KEY}-act { order:2; display:flex!important; flex-wrap:wrap; gap:6px!important; margin:auto 0 0!important; padding-top:4px; }
     ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { flex:1 1 0; display:block!important; min-width:0; min-height:0; margin:0!important; padding:8px 4px!important; font-size:13px; line-height:1.3; text-align:center; white-space:nowrap; }
 
+    /* Desktop: five per row and the wave pages' card width. Before the phone rules: a phone on its side can be this wide. */
+    @media (min-width:900px) {
+      ${R} .${KEY}-items { grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; padding:12px; }
+      ${R} .${KEY}-items > .mon { gap:6px!important; padding:10px!important; }
+      ${R} .${KEY}-name { font-size:16px; }
+      ${R} .mon .bar { height:9px; }
+      ${R} .${KEY}-hp, ${R} .v-gddlt-summary, ${R} .v-gdtl-annotation, ${R} .v-gddl-message { font-size:14px; }
+      ${R} .mon .statpill { font-size:14px!important; }
+      ${R} .v-gddlt-summary, ${R} .v-gddlt-top { gap:6px; }
+      ${R} .v-gddlt-icon { width:30px; height:30px; }
+      ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { padding:9px 6px!important; font-size:14px; }
+    }
     @media ${PHONE} {
       ${R} { margin:6px 0 8px; font-size:13px; }
       ${R} .${KEY}-ctl { gap:6px; margin-bottom:6px; }
       ${R} .${KEY}-ctl:not(.is-open) .${KEY}-f { display:none!important; }
       ${R} .${KEY}-more { display:block; }
       ${R} button { padding:8px 11px; }
-      ${R} .${KEY}-tools { flex:1 1 100%; gap:6px; }
-      ${R} input { font-size:16px; padding:4px 10px; }
+      ${R} .${KEY}-tools { gap:6px; }
       /* iPhones zoom the page into a list with text under 16px. So the real list lies unseen over a small label. */
       ${R} .${KEY}-pick { height:34px; border:1px solid #3a3c55; border-radius:10px; background:#121522; }
       ${R} .${KEY}-pick > span { display:block; padding:0 24px 0 10px; line-height:32px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1081,32 +1112,28 @@
   const root = el('div');
   root.id = `${KEY}-root`;
   const ctl = el('div', `${KEY}-ctl`);
-  const searchBox = el('input', `${KEY}-search`);
-  searchBox.type = 'search';
-  searchBox.placeholder = 'Search monster';
-  searchBox.setAttribute('aria-label', 'Search monster');
   const moreButton = el('button', `${KEY}-more`, 'Filters');
-  const picturesButton = el('button', '', 'Hide pictures');
+  const picturesButton = el('button', `${KEY}-f`, 'Hide pictures');
   const typePick = el('label', `${KEY}-pick`);
   const typeText = el('span');
   const typeSelect = el('select');
   typeSelect.setAttribute('aria-label', 'Monster');
   typePick.append(typeText, typeSelect);
-  const tools = el('div', `${KEY}-tools ${KEY}-f`);
+  const tools = el('div', `${KEY}-tools`);
   tools.id = `${KEY}-tools`;   // Targeted Loot puts its item list here
-  const resetButton = el('button', '', 'Reset view');
+  const resetButton = el('button', `${KEY}-f`, 'Reset view');
   resetButton.title = 'Clears the filters and folds the groups again';
-  tools.append(searchBox, picturesButton, resetButton);
+  tools.append(moreButton, picturesButton, resetButton);
   const theseButton = el('button', `${KEY}-these`);
-  ctl.append(typePick, moreButton, tools);
+  ctl.append(typePick, tools);
 
   for (const [name, count] of [['', cards.length], ...typeCounts]) {
     const option = el('option', '', `${name || 'All monsters'} (${count})`);
+    option.dataset.text = option.textContent;
     option.value = name;
     typeSelect.append(option);
   }
   typePick.hidden = typeCounts.size < 2;
-  searchBox.hidden = cards.length < 2;
 
   // The Tracker's status line sits under the filters.
   const trackerToolbar = document.getElementById('v-gddlt-toolbar');
@@ -1124,7 +1151,8 @@
     section.open = open[group.id];
     const summary = el('summary');
     const count = el('span', `${KEY}-count`);
-    summary.append(el('span', '', group.label), count);
+    const note = el('span', `${KEY}-note`);
+    summary.append(el('span', '', group.label), note, count);
     const items = el('div', `${KEY}-items`);
     section.append(summary, ...(group.id === 'loot' ? [theseButton] : []), items);
     section.addEventListener('toggle', () => {
@@ -1133,13 +1161,36 @@
       save();
     });
     root.append(section);
-    sections.set(group.id, {section, items, count});
+    sections.set(group.id, {section, items, count, note});
   }
 
   function matches(entry, group) {
     if (type && entry.name !== type) return false;
-    if (search && !entry.name.toLowerCase().includes(search)) return false;
-    return group !== 'join' || !lootTarget || lootMatches.has(entry.id);
+    // An item nothing here drops leaves the other groups alone: the choice is kept from floor to floor.
+    return !lootTarget || drops.has(entry.id) || (group !== 'join' && !drops.size);
+  }
+
+  // Available to Join while a filter is on: [tone, words]. Loot tables still missing: no colour yet.
+  function joinTone(ids) {
+    if (!type && !lootTarget) return ['', ''];
+    if (!ids.length) {
+      const waiting = lootTarget && entries.some(e => unread.has(e.id) && (!type || e.name === type));
+      return waiting ? ['', 'loot not read yet'] : ['none', 'none left'];
+    }
+    return lootTarget && ids.every(id => low.has(id)) ? ['warn', 'too little HP left'] : ['good', ''];
+  }
+
+  // Marks in the monster list for the picked item: drops it, doesn't, or not known yet (no mark).
+  function markTypes() {
+    for (const option of typeSelect.options) {
+      const mine = entries.filter(e => e.name === option.value);
+      const yes = !!lootTarget && mine.some(e => drops.has(e.id));
+      const no = !!lootTarget && !!option.value && !yes && !mine.some(e => unread.has(e.id));
+      const text = `${yes ? '✓ ' : no ? '✗ ' : ''}${option.dataset.text}`;
+      if (option.textContent !== text) option.textContent = text;
+      option.className = yes ? 'is-yes' : no ? 'is-no' : '';
+      option.disabled = no;
+    }
   }
 
   // Encounters "Loot these N" would claim: lootable, on screen, and not already tried on this page.
@@ -1148,6 +1199,7 @@
     const seen = Object.fromEntries(groups.map(g => [g.id, {total:0, shown:0}]));
     const lootable = [];
     lootIds = [];
+    const joinIds = [];
     for (const entry of entries) {
       const group = classify(entry.card);
       const visible = matches(entry, group);
@@ -1158,23 +1210,26 @@
       entry.card.classList.toggle(`${KEY}-off`, !visible);
       tally.total++;
       if (visible) tally.shown++;
+      if (visible && group === 'join') joinIds.push(entry.id);
       if (group === 'loot' && !entry.card.classList.contains('v-gddl-tried')) {
         lootable.push(entry.id);
         if (visible) lootIds.push(entry.id);
       }
     }
+    const [tone, words] = joinTone(joinIds);
+    const filtering = !!(type || lootTarget);
     for (const [id, view] of sections) {
       const {total, shown} = seen[id];
       view.count.textContent = shown === total ? String(total) : `${shown} of ${total}`;
       view.section.classList.toggle('is-empty', !shown);
-      if (groups.find(g => g.id === id).rare) view.section.hidden = !total;
+      view.section.hidden = !total && !(id === 'join' && filtering);
+      if (id === 'join') { view.section.dataset.tone = tone; view.note.textContent = words; }
     }
     picturesButton.setAttribute('aria-pressed', String(hidePictures));
     root.classList.toggle(`${KEY}-nopics`, hidePictures);
+    markTypes();
     typeSelect.value = type;
     typeText.textContent = typeSelect.selectedOptions[0].textContent;
-    const active = (search ? 1 : 0) + (lootTarget ? 1 : 0);   // the ones folded away on phones
-    moreButton.textContent = active ? `Filters (${active})` : 'Filters';
     moreButton.setAttribute('aria-expanded', String(filtersOpen));
     ctl.classList.toggle('is-open', filtersOpen);
     // All lootable monsters on screen: the game's own Loot All does that, so no second button.
@@ -1182,17 +1237,20 @@
     theseButton.disabled = !!batch?.stopping;
     theseButton.textContent = !batch ? `🎁 Loot these ${lootIds.length}`
       : batch.stopping ? 'Stopping…' : `Looting ${batch.current} of ${batch.total} · tap to stop`;
+    // Last: Targeted Loot marks its item list for this monster and answers with v-gdtl-filter.
+    if (root.dataset.type !== type) {
+      root.dataset.type = type;
+      document.dispatchEvent(new CustomEvent('v-gdmn-type'));
+    }
   }
   function changed() { save(); redraw(); }
 
-  searchBox.addEventListener('input', () => { search = normalize(searchBox.value); redraw(); });
   moreButton.addEventListener('click', () => { filtersOpen = !filtersOpen; redraw(); });
   typeSelect.addEventListener('change', () => { type = typeSelect.value; changed(); });
   picturesButton.addEventListener('click', () => { hidePictures = !hidePictures; changed(); });
   resetButton.addEventListener('click', () => {
     type = '';
     hidePictures = false;
-    search = searchBox.value = '';
     for (const g of groups) { sections.get(g.id).section.open = open[g.id] = startOpen(g.id); }
     document.dispatchEvent(new CustomEvent('v-gdtl-clear'));
     changed();
@@ -1216,9 +1274,9 @@
   });
   document.addEventListener('v-gdtl-filter', event => {
     const d = event.detail;
-    if (!d || d.instance !== instance || d.hall !== hall || !Array.isArray(d.matches)) return;
+    if (!d || d.instance !== instance || d.hall !== hall || ![d.drops, d.unread, d.low].every(Array.isArray)) return;
     lootTarget = typeof d.selected === 'string' ? d.selected : '';
-    lootMatches = new Set(d.matches.map(String));
+    [drops, unread, low] = [d.drops, d.unread, d.low].map(ids => new Set(ids));
     redraw();
   });
 
@@ -1227,7 +1285,7 @@
   document.dispatchEvent(new CustomEvent('v-gdmn-ready', {detail:{instance, hall}}));
 })();
 
-// MODULE 4: Targeted Loot v0.2.0 (0.5.0: one item list in the Navigator's controls; same logic and saved catalog)
+// MODULE 4: Targeted Loot v0.3.0 (0.7.0: marks in the item list for the picked monster; same saved catalog)
 (() => {
   'use strict';
   const PREFIX = 'v-gdtl';
@@ -1485,25 +1543,38 @@
     const option = (value,text) => {
       const el = document.createElement('option'); el.value=value; el.textContent=text; select.append(el);
     };
+    // Marks for the monster picked in the Monster Navigator, once all its loot tables are read.
+    const type = document.getElementById('v-gdmn-root')?.dataset.type || '';
+    const mine = type ? encounters.filter(e => e.name === type) : [];
+    const known = mine.length > 0 && mine.every(e => catalog[fingerprint(e)]);
     option('',`All loot (${items.length} items)`);
-    for (const [id,info] of items) option(id,`${info.name} (${info.ids.size} encounters)`);
+    for (const [id,info] of items) {
+      const yes = known && mine.some(e => info.ids.has(e.id));
+      option(id,`${!known ? '' : yes ? '✓ ' : '✗ '}${info.name} (${info.ids.size} encounters)`);
+      const added = select.options[select.options.length - 1];
+      added.className = !known ? '' : yes ? 'is-yes' : 'is-no';
+      added.disabled = known && !yes;
+    }
     if (selected && !items.some(([id]) => id === selected))
       option(selected,`Unavailable in this hall: ${selected}`);
     select.value = selected;
     pickText.textContent = select.selectedOptions[0]?.textContent || '';
-    const matching = [];
+    const drops = [], unread = [], low = [];
     for (const e of encounters) {
       const pills = [...e.card.querySelectorAll('.pill')].map(p=>fold(p.textContent));
       const fight = !(e.card.classList.contains('dead') || pills.includes('dead')) &&
         pills.includes('not joined') &&
         !pills.some(p=>/ineligible|locked|unavailable|cannot join/.test(p));
-      const loot = catalog[fingerprint(e)]?.items || [];
+      const table = catalog[fingerprint(e)];
+      const loot = table?.items || [];
       const matches = selected ? loot.filter(item => fold(item.name) === selected) : [];
       renderAnnotation(e, fight ? matches : []);
-      if (fight && matches.length) matching.push(e.id);
+      if (!table) unread.push(e.id);
+      if (matches.length) drops.push(e.id);
+      if (matches.length && matches.every(item => assess(e, item).cls === 'tl-bad')) low.push(e.id);
     }
     document.dispatchEvent(new CustomEvent('v-gdtl-filter', {
-      detail:{instance,hall,selected,matches:matching}
+      detail:{instance,hall,selected,drops,unread,low}
     }));
   }
   select.addEventListener('change', () => {
@@ -1511,6 +1582,7 @@
     try { localStorage.setItem(CHOICE_KEY,selected); } catch {}
     update();
   });
+  document.addEventListener('v-gdmn-type', update);
   document.addEventListener('v-gdtl-clear', () => {
     if (!selected) return;
     selected = '';
@@ -1607,7 +1679,7 @@
     ${OPEN} > .${KEY}-close { all:unset; box-sizing:border-box; position:absolute; top:6px; right:6px; width:36px; height:36px; line-height:36px; text-align:center; font-size:20px; color:#b9bbd1; cursor:pointer; }
     ${OPEN} > .${KEY}-close:focus-visible { outline:2px solid #ffd369; border-radius:8px; }
     @media (min-width:900px) {
-      .${KEY}-wrap { max-width:1600px!important; }
+      .${KEY}-wrap { max-width:1406px!important; }
       .${KEY}-grid img.loc-banner { height:clamp(180px,34vh,340px); aspect-ratio:auto; object-position:50% 45%; }
     }
     @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
