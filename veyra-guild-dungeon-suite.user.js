@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Veyra | Guild Dungeon Suite
 // @namespace    https://veyragame.com/
-// @version      0.5.0
+// @version      0.6.0
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @author       Onponmon
@@ -17,9 +17,19 @@
 // ==/UserScript==
 
 // Consolidation release v0.4.x: independent tested modules, one userscript.
-// Execution order: Tracker -> Direct Loot -> Navigator -> Targeted Loot.
+// Execution order: Tracker -> Direct Loot -> Navigator -> Targeted Loot -> Page layout -> Hidden-suite notice.
 // Keep existing localStorage and sessionStorage keys for migration.
 // Do not enable the three legacy scripts alongside this suite.
+//
+// v0.6.0 (2026-12-29, owner's test of 0.5.0 on desktop and phone):
+//  - One column at every width. Location / Party and Guild Damage (Top 10) are buttons next to the game's Loot All; each
+//    opens the game's own panel as a small pop-up (click away, x or Esc closes it). On desktop the page is up to 1600px
+//    wide, with the location picture across it.
+//  - One monster dropdown (like Wave Multi Targets) instead of a button per monster type. Hide dead is gone.
+//  - All groups start folded; the ones you open stay open on that floor. "Did Not Join" is now "Dead (not joined)";
+//    a living monster you can't join gets its own group, shown only when there is one.
+//  - "Loot these N" sits inside Loot Available, so it only shows while the monsters it claims are on screen.
+//  - Phones: smaller text and controls; portrait shows one compact row per monster, landscape smaller cards.
 //
 // v0.5.0 (2026-12-29, owner request; preview approved the same day):
 //  - The floor's monsters are compact picture cards (the game's own rows, restyled): picture, HP left, stats, my
@@ -406,7 +416,7 @@
      const bar = el('div');
      bar.id = `${KEY}-toolbar`;
 
-     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.5.0'));
+     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.6.0'));
 
      statusEl = el('span', `${KEY}-status`, `${joined.length}/${allCards.length} joined`);
      statusEl.setAttribute('role', 'status');
@@ -827,7 +837,7 @@
    });
  })();
 
-// MODULE 3: Monster Navigator v0.3.0 (0.5.0: picture cards, five groups, search, monster types, Loot these N)
+// MODULE 3: Monster Navigator v0.4.0 (0.6.0: monster dropdown, groups start folded, phone rows in portrait)
 // Moves and restyles the game's own rows; never clones or deletes them. Sends nothing: "Loot these N" only tells
 // Direct Loot which encounters are on screen.
 (() => {
@@ -853,11 +863,12 @@
   if (!parent || !cards.every(card => card.parentElement === parent)) return;
 
   const groups = [
-    {id:'combat', label:'⚔️ In Combat', open:true},
-    {id:'loot', label:'🎁 Loot Available', open:true},
-    {id:'join', label:'🎯 Available to Join', open:true},
-    {id:'done', label:'✓ Looted', open:false},
-    {id:'skip', label:'🔒 Did Not Join', open:false}
+    {id:'combat', label:'⚔️ In Combat'},
+    {id:'loot', label:'🎁 Loot Available'},
+    {id:'join', label:'🎯 Available to Join'},
+    {id:'locked', label:'🔒 Can’t Join', rare:true},   // living but not joinable: shown only when there is one
+    {id:'done', label:'✅ Looted'},
+    {id:'dead', label:'💀 Dead (not joined)'}
   ];
 
   const normalize = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -867,12 +878,12 @@
     const pills = pillTexts(card);
     const joined = pills.includes('joined');
     if (card.classList.contains('dead') || pills.includes('dead')) {
-      if (!joined) return 'skip';
+      if (!joined) return 'dead';
       return pills.includes('not looted') ? 'loot' : 'done';
     }
     if (joined) return 'combat';
     return pills.includes('not joined') && !pills.some(p => /ineligible|locked|unavailable|cannot join/.test(p))
-      ? 'join' : 'skip';
+      ? 'join' : 'locked';
   }
 
   // The name is a direct text node of the div holding the pill row (dungeon/floor-contract.md).
@@ -926,25 +937,25 @@
   for (const e of entries) typeCounts.set(e.name, (typeCounts.get(e.name) || 0) + 1);
 
   // View preferences: per floor in this tab (sessionStorage). Hide pictures is kept for every floor (localStorage).
-  const STORAGE_KEY = `${KEY}:view:v2:${instance}:${hall}`;
+  const STORAGE_KEY = `${KEY}:view:v3:${instance}:${hall}`;
   const PICTURES_KEY = `${KEY}:hide-pictures`;
-  let hideDead = false, hidePictures = false, search = '', filtersOpen = false;
+  let hidePictures = false, search = '', type = '', filtersOpen = false;
   let lootTarget = '', lootMatches = new Set();
   let batch = null;
-  const types = new Set();
-  const open = Object.fromEntries(groups.map(g => [g.id, g.open]));
+  // Every group starts folded. A floor with a single monster (a boss room) has nothing to sort, so its group opens.
+  const startOpen = id => cards.length === 1 && classify(cards[0]) === id;
+  const open = Object.fromEntries(groups.map(g => [g.id, startOpen(g.id)]));
   try {
     hidePictures = localStorage.getItem(PICTURES_KEY) === '1';
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
     if (saved) {
       for (const g of groups) if (typeof saved.open?.[g.id] === 'boolean') open[g.id] = saved.open[g.id];
-      if (Array.isArray(saved.types)) for (const t of saved.types) if (typeCounts.has(t)) types.add(t);
-      hideDead = saved.hideDead === true;
+      if (typeCounts.has(saved.type)) type = saved.type;
     }
   } catch { /* storage blocked or damaged: defaults */ }
   function save() {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({open, types:[...types], hideDead}));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({open, type}));
       localStorage.setItem(PICTURES_KEY, hidePictures ? '1' : '0');
     } catch { /* the page works without saved preferences */ }
   }
@@ -963,11 +974,14 @@
     ${R} button:disabled { opacity:.5; cursor:default; }
     ${R} button[aria-pressed="true"] { border-color:#ffd369; color:#ffd369; }
     ${R} input, ${R} select { font:inherit; min-width:0; padding:7px 10px; border:1px solid #3a3c55; border-radius:10px; background:#121522; color:#fff; }
-    ${R} .${KEY}-search { flex:1 1 150px; }
+    ${R} .${KEY}-search { flex:1 1 130px; }
     ${R} .${KEY}-more { display:none; }
-    ${R} .${KEY}-types, ${R} .${KEY}-tools { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-width:0; }
-    ${R} .${KEY}-types button { font-size:13px; padding:5px 10px; border-radius:999px; }
-    ${R} button.${KEY}-these { flex:1 1 100%; background:#302819; border-color:#c59b48; color:#f2d591; font-weight:700; }
+    ${R} .${KEY}-pick { position:relative; display:block; min-width:0; }
+    ${R} .${KEY}-pick > span { display:none; }
+    ${R} .${KEY}-pick > select { width:100%; }
+    ${R} .${KEY}-ctl > .${KEY}-pick { flex:1 1 200px; }
+    ${R} .${KEY}-tools { flex:4 1 560px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-width:0; }
+    ${R} button.${KEY}-these { display:block; width:calc(100% - 16px); margin:8px 8px 0; background:#302819; border-color:#c59b48; color:#f2d591; font-weight:700; }
 
     ${R} .${KEY}-section { margin-top:10px; border:1px solid #343d54; border-radius:10px; background:#151b29; overflow:hidden; }
     ${R} .${KEY}-section > summary { list-style:none; display:flex; align-items:center; gap:8px; min-height:42px; padding:8px 12px; font-weight:700; background:#222a3c; cursor:pointer; }
@@ -975,12 +989,12 @@
     ${R} .${KEY}-section > summary::before { content:'▸'; color:#b2bdd8; }
     ${R} .${KEY}-section[open] > summary::before { content:'▾'; }
     ${R} .${KEY}-count { margin-left:auto; color:#d5dcef; font-variant-numeric:tabular-nums; }
-    ${R} .${KEY}-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(146px,1fr)); gap:8px; padding:8px; }
+    ${R} .${KEY}-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; padding:8px; }
     ${R} .${KEY}-section.is-empty .${KEY}-items { display:none; }
 
     ${R} .${KEY}-items > .mon { display:flex!important; flex-direction:column!important; flex-wrap:nowrap!important; align-items:stretch!important; gap:4px!important; margin:0!important; padding:6px!important; min-width:0; }
     ${R} .${KEY}-items > .mon.dead { opacity:1; }
-    ${R} [data-group="done"] .mon.dead, ${R} [data-group="skip"] .mon.dead { opacity:.72; }
+    ${R} [data-group="done"] .mon.dead, ${R} [data-group="dead"] .mon.dead { opacity:.72; }
     ${R} .${KEY}-items > .mon > img { width:100%!important; height:auto!important; max-width:none!important; aspect-ratio:3/2; align-self:auto!important; object-fit:cover; object-position:50% 22%; border-radius:8px; }
     ${R}.${KEY}-nopics .${KEY}-items > .mon > img { display:none!important; }
     ${R} .${KEY}-col { display:contents!important; }
@@ -1000,15 +1014,58 @@
     ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { flex:1 1 0; display:block!important; min-width:0; min-height:0; margin:0!important; padding:8px 4px!important; font-size:13px; line-height:1.3; text-align:center; white-space:nowrap; }
 
     @media ${PHONE} {
+      ${R} { margin:6px 0 8px; font-size:13px; }
+      ${R} .${KEY}-ctl { gap:6px; margin-bottom:6px; }
       ${R} .${KEY}-ctl:not(.is-open) .${KEY}-f { display:none!important; }
       ${R} .${KEY}-more { display:block; }
-      ${R} input, ${R} select { font-size:16px; }
-      ${R} .${KEY}-types button { padding:8px 12px; }
+      ${R} button { padding:8px 11px; }
+      ${R} .${KEY}-tools { flex:1 1 100%; gap:6px; }
+      ${R} input { font-size:16px; padding:4px 10px; }
+      /* iPhones zoom the page into a list with text under 16px. So the real list lies unseen over a small label. */
+      ${R} .${KEY}-pick { height:34px; border:1px solid #3a3c55; border-radius:10px; background:#121522; }
+      ${R} .${KEY}-pick > span { display:block; padding:0 24px 0 10px; line-height:32px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      ${R} .${KEY}-pick > span::after { content:'▾'; position:absolute; right:9px; color:#b2bdd8; }
+      ${R} .${KEY}-pick > select { position:absolute; inset:0; height:100%; opacity:0; font-size:16px; }
+      ${R} .${KEY}-pick:focus-within { border-color:#ffd369; }
+      ${R} .${KEY}-section { margin-top:6px; }
+      ${R} .${KEY}-section > summary { min-height:38px; padding:6px 10px; }
       ${R} .${KEY}-items { gap:6px; padding:6px; }
-      ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { padding:11px 2px!important; }
+      ${R} .${KEY}-items > .mon { gap:3px!important; padding:5px!important; }
+      ${R} .${KEY}-name { font-size:12.5px; line-height:1.2; }
+      ${R} .mon .bar { height:5px; }
+      ${R} .${KEY}-hp, ${R} .v-gddlt-summary, ${R} .v-gdtl-annotation { font-size:11px; line-height:1.25; }
+      ${R} .mon .statpill { font-size:11px!important; }
+      ${R} .mon .statrow { gap:6px!important; }
+      ${R} .v-gddlt-summary, ${R} .v-gddlt-top { gap:2px; }
+      ${R} .v-gddlt-icon { width:19px; height:19px; }
+      ${R} .mon .${KEY}-act { padding-top:2px; }
+      ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { padding:8px 2px!important; font-size:12px; }
+      ${R} .v-gddl-message { font-size:11px; }
     }
+    /* Portrait: one row per monster. Picture | name, HP, stats, damage, icons | buttons one over the other. */
     @media (max-width:600px) {
-      ${R} .${KEY}-items { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      ${R} .${KEY}-items { grid-template-columns:minmax(0,1fr); }
+      ${R} .${KEY}-items > .mon { display:grid!important; grid-template-columns:auto minmax(0,1fr) auto auto; gap:2px 0!important; align-items:center!important; align-content:center; padding:6px!important; }
+      ${R} .${KEY}-items > .mon > img { grid-column:1; grid-row:1 / span 3; width:52px!important; height:52px!important; aspect-ratio:auto; margin-right:8px; }
+      ${R} .${KEY}-name { grid-column:2 / 4; grid-row:1; font-size:13px; }
+      ${R} .mon .bar { grid-column:2 / 4; grid-row:2; }
+      ${R} .${KEY}-hp { grid-column:2; grid-row:3; }
+      ${R} .mon .statrow { grid-column:3; grid-row:3; margin-left:8px!important; }
+      ${R} .mon.dead .statrow { grid-column:2 / 4; margin-left:0!important; }
+      ${R} .v-gdtl-annotation { grid-column:1 / 4; grid-row:4; }
+      ${R} .v-gdtl-annotation .tl-text { display:flex; gap:8px; }
+      ${R} .v-gddlt-summary { grid-column:1 / 4; grid-row:5; display:flex; flex-wrap:wrap; align-items:center; gap:3px 10px; padding-top:3px; }
+      ${R} .v-gddlt-top { display:flex; flex-wrap:wrap; gap:0 10px; }
+      ${R} .v-gddlt-damage, ${R} .v-gddlt-xp { gap:4px; }
+      ${R} .mon .${KEY}-act { grid-column:4; grid-row:1 / span 5; align-self:center; flex-direction:column; flex-wrap:nowrap; width:76px; margin:0 0 0 8px!important; padding:0; }
+      ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { flex:none; width:100%; padding:9px 2px!important; }
+    }
+    /* Landscape: a whole card fits between the bars. */
+    @media (min-width:601px) and (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+      ${R} .${KEY}-items { grid-template-columns:repeat(auto-fill,minmax(124px,1fr)); }
+      ${R} .${KEY}-items > .mon > img { aspect-ratio:2/1; }
+      ${R} .mon .statrow { gap:5px!important; }
+      ${R} .mon .statpill { gap:2px!important; }
     }
   `;
   document.head.append(style);
@@ -1029,30 +1086,27 @@
   searchBox.placeholder = 'Search monster';
   searchBox.setAttribute('aria-label', 'Search monster');
   const moreButton = el('button', `${KEY}-more`, 'Filters');
-  const deadButton = el('button', `${KEY}-f`, 'Hide dead');
-  deadButton.title = 'Hides Looted and Did Not Join. Monsters you can still loot stay.';
-  const picturesButton = el('button', `${KEY}-f`, 'Hide pictures');
-  const typeRow = el('div', `${KEY}-types ${KEY}-f`);
+  const picturesButton = el('button', '', 'Hide pictures');
+  const typePick = el('label', `${KEY}-pick`);
+  const typeText = el('span');
+  const typeSelect = el('select');
+  typeSelect.setAttribute('aria-label', 'Monster');
+  typePick.append(typeText, typeSelect);
   const tools = el('div', `${KEY}-tools ${KEY}-f`);
   tools.id = `${KEY}-tools`;   // Targeted Loot puts its item list here
   const resetButton = el('button', '', 'Reset view');
-  resetButton.title = 'Clears the filters and folds the groups as they were at first';
-  tools.append(resetButton);
+  resetButton.title = 'Clears the filters and folds the groups again';
+  tools.append(searchBox, picturesButton, resetButton);
   const theseButton = el('button', `${KEY}-these`);
-  ctl.append(searchBox, moreButton, deadButton, picturesButton, typeRow, tools);
+  ctl.append(typePick, moreButton, tools);
 
-  const typeButtons = new Map();
-  for (const [name, count] of typeCounts) {
-    const button = el('button', '', `${name} ${count}`);
-    button.addEventListener('click', () => {
-      if (!types.delete(name)) types.add(name);
-      changed();
-    });
-    typeButtons.set(name, button);
-    typeRow.append(button);
+  for (const [name, count] of [['', cards.length], ...typeCounts]) {
+    const option = el('option', '', `${name || 'All monsters'} (${count})`);
+    option.value = name;
+    typeSelect.append(option);
   }
-  typeRow.hidden = typeCounts.size < 2;
-  searchBox.hidden = deadButton.hidden = cards.length < 2;
+  typePick.hidden = typeCounts.size < 2;
+  searchBox.hidden = cards.length < 2;
 
   // The Tracker's status line sits under the filters.
   const trackerToolbar = document.getElementById('v-gddlt-toolbar');
@@ -1061,7 +1115,6 @@
     trackerToolbar.classList.add(`${KEY}-f`);
     ctl.append(trackerToolbar);
   }
-  ctl.append(theseButton);
   root.append(ctl);
 
   const sections = new Map();
@@ -1073,7 +1126,7 @@
     const count = el('span', `${KEY}-count`);
     summary.append(el('span', '', group.label), count);
     const items = el('div', `${KEY}-items`);
-    section.append(summary, items);
+    section.append(summary, ...(group.id === 'loot' ? [theseButton] : []), items);
     section.addEventListener('toggle', () => {
       if (open[group.id] === section.open) return;
       open[group.id] = section.open;
@@ -1084,9 +1137,8 @@
   }
 
   function matches(entry, group) {
-    if (types.size && !types.has(entry.name)) return false;
+    if (type && entry.name !== type) return false;
     if (search && !entry.name.toLowerCase().includes(search)) return false;
-    if (hideDead && (group === 'done' || group === 'skip')) return false;
     return group !== 'join' || !lootTarget || lootMatches.has(entry.id);
   }
 
@@ -1115,12 +1167,13 @@
       const {total, shown} = seen[id];
       view.count.textContent = shown === total ? String(total) : `${shown} of ${total}`;
       view.section.classList.toggle('is-empty', !shown);
+      if (groups.find(g => g.id === id).rare) view.section.hidden = !total;
     }
-    deadButton.setAttribute('aria-pressed', String(hideDead));
     picturesButton.setAttribute('aria-pressed', String(hidePictures));
     root.classList.toggle(`${KEY}-nopics`, hidePictures);
-    for (const [name, button] of typeButtons) button.setAttribute('aria-pressed', String(types.has(name)));
-    const active = types.size + (hideDead ? 1 : 0) + (lootTarget ? 1 : 0);
+    typeSelect.value = type;
+    typeText.textContent = typeSelect.selectedOptions[0].textContent;
+    const active = (search ? 1 : 0) + (lootTarget ? 1 : 0);   // the ones folded away on phones
     moreButton.textContent = active ? `Filters (${active})` : 'Filters';
     moreButton.setAttribute('aria-expanded', String(filtersOpen));
     ctl.classList.toggle('is-open', filtersOpen);
@@ -1134,13 +1187,13 @@
 
   searchBox.addEventListener('input', () => { search = normalize(searchBox.value); redraw(); });
   moreButton.addEventListener('click', () => { filtersOpen = !filtersOpen; redraw(); });
-  deadButton.addEventListener('click', () => { hideDead = !hideDead; changed(); });
+  typeSelect.addEventListener('change', () => { type = typeSelect.value; changed(); });
   picturesButton.addEventListener('click', () => { hidePictures = !hidePictures; changed(); });
   resetButton.addEventListener('click', () => {
-    types.clear();
-    hideDead = hidePictures = false;
+    type = '';
+    hidePictures = false;
     search = searchBox.value = '';
-    for (const g of groups) { open[g.id] = g.open; sections.get(g.id).section.open = g.open; }
+    for (const g of groups) { sections.get(g.id).section.open = open[g.id] = startOpen(g.id); }
     document.dispatchEvent(new CustomEvent('v-gdtl-clear'));
     changed();
   });
@@ -1276,8 +1329,9 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    #${PREFIX}-root{flex:1 1 240px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font:13px system-ui,-apple-system,"Segoe UI",sans-serif}
-    #${PREFIX}-root select{flex:1 1 150px;min-width:0}
+    #${PREFIX}-root{flex:2 1 260px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font:13px system-ui,-apple-system,"Segoe UI",sans-serif}
+    #${PREFIX}-root .v-gdmn-pick{flex:1 1 150px;min-width:0}
+    #${PREFIX}-root .v-gdmn-pick > select{width:100%;min-width:0}
     #${PREFIX}-root .tl-note{flex:1 1 100%;color:#a7b3ce;font-size:12px}
     #${PREFIX}-root .tl-note:empty{display:none}
     .${PREFIX}-annotation{min-width:0;font:12px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -1297,7 +1351,10 @@
   const label = document.createElement('label'); label.textContent = '🎯 Target item'; label.htmlFor = PREFIX + '-select';
   const select = document.createElement('select'); select.id = PREFIX + '-select';
   const status = document.createElement('div'); status.className = 'tl-note'; status.setAttribute('role','status');
-  root.append(label,select,status);
+  const pick = document.createElement('div'); pick.className = 'v-gdmn-pick';   // looks: Monster Navigator
+  const pickText = document.createElement('span'); pickText.hidden = !document.getElementById('v-gdmn-root');
+  pick.append(pickText, select);
+  root.append(label,pick,status);
   const tools = document.getElementById('v-gdmn-tools');
   if (tools) tools.prepend(root);
   else document.querySelector('.mon').before(root);
@@ -1433,6 +1490,7 @@
     if (selected && !items.some(([id]) => id === selected))
       option(selected,`Unavailable in this hall: ${selected}`);
     select.value = selected;
+    pickText.textContent = select.selectedOptions[0]?.textContent || '';
     const matching = [];
     for (const e of encounters) {
       const pills = [...e.card.querySelectorAll('.pill')].map(p=>fold(p.textContent));
@@ -1510,7 +1568,111 @@
   discover(false);
 })();
 
-// MODULE 5: Hidden-suite notice v0.1.0 (0.4.5). Display only, sends nothing.
+// MODULE 5: Page layout v0.1.0 (0.6.0). Styles and pop-ups only, sends nothing. The game's side column (Location / Party,
+// Guild Damage) stays where it is in the page, unmoved: each panel is hidden until its button shows it as a pop-up.
+(() => {
+  'use strict';
+  const KEY = 'v-gdpl';
+  const banner = document.querySelector('img.loc-banner');
+  const grid = banner?.closest('.grid');
+  const row = document.getElementById('lootAllBtn')?.parentElement || banner?.closest('.panel')?.querySelector('.row');
+  if (!grid || !row || document.getElementById(`${KEY}-style`)) return;
+
+  const column = [...grid.children].find(n => !n.contains(banner));
+  const panels = [...(column?.children || [])].map(node => {
+    const heading = node.querySelector('.h')?.textContent || '';
+    const label = /location\s*\/\s*party/i.test(heading) ? ['📊 ', 'Location / ', 'Party'] : /guild damage/i.test(heading) ? ['🏅 ', 'Guild ', 'Damage'] : null;
+    return {node, heading:heading.trim(), label};
+  });
+  // Anything unknown in that column (the game changed it): leave the page as the game draws it.
+  if (!panels.length || panels.some(p => !p.label)) return;
+
+  const style = document.createElement('style');
+  style.id = `${KEY}-style`;
+  // The panel rules start at the column, so another script's copy of a panel (the Dagorath Transform's drawer) still shows.
+  const OPEN = `.${KEY}-side > .${KEY}-panel.is-open`;
+  style.textContent = `
+    .${KEY}-grid { grid-template-columns:minmax(0,1fr)!important; }
+    .${KEY}-side { display:contents!important; }
+    .${KEY}-side > .${KEY}-panel { display:none; }
+    button.${KEY}-button { font:inherit; font-size:14px; }
+    .${KEY}-shade { position:fixed; inset:0; z-index:10070; background:rgba(0,0,0,.55); }
+    ${OPEN} { display:block; position:fixed; z-index:10071; top:50%; left:50%; transform:translate(-50%,-50%); box-sizing:border-box;
+      width:min(420px,calc(100vw - 24px)); max-height:86vh; max-height:86dvh; margin:0!important; overflow:auto; overscroll-behavior:contain; box-shadow:0 12px 40px rgba(0,0,0,.6); outline:none; }
+    ${OPEN} .h { padding-right:36px; }
+    /* The Mobile Interface shows the top 3 with a "Show all" button; in the pop-up there is room for all ten. */
+    ${OPEN} .lb-row.lb-row { display:flex!important; }
+    ${OPEN} .vmi-gd-lbbtn { display:none!important; }
+    .${KEY}-close { display:none; }
+    ${OPEN} > .${KEY}-close { all:unset; box-sizing:border-box; position:absolute; top:6px; right:6px; width:36px; height:36px; line-height:36px; text-align:center; font-size:20px; color:#b9bbd1; cursor:pointer; }
+    ${OPEN} > .${KEY}-close:focus-visible { outline:2px solid #ffd369; border-radius:8px; }
+    @media (min-width:900px) {
+      .${KEY}-wrap { max-width:1600px!important; }
+      .${KEY}-grid img.loc-banner { height:clamp(180px,34vh,340px); aspect-ratio:auto; object-position:50% 45%; }
+    }
+    @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+      .${KEY}-row { gap:6px!important; }
+      .${KEY}-button > span { display:none; }
+      .${KEY}-row .btn { font-size:12px!important; padding:7px 9px!important; }
+      ${OPEN} .lb-row { padding:4px 8px!important; margin:3px 0!important; font-size:12px; }
+    }
+  `;
+  document.head.append(style);
+  grid.classList.add(`${KEY}-grid`);
+  column.classList.add(`${KEY}-side`);
+  grid.closest('.wrap')?.classList.add(`${KEY}-wrap`);
+  row.classList.add(`${KEY}-row`);
+
+  let shown = null;
+  const shade = document.createElement('div');
+  shade.className = `${KEY}-shade`;
+  function close() {
+    if (!shown) return;
+    shown.node.classList.remove('is-open');
+    shown.button.setAttribute('aria-expanded', 'false');
+    shown.button.focus({preventScroll:true});
+    shade.remove();
+    shown = null;
+  }
+  shade.addEventListener('click', close);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+
+  for (const panel of panels) {
+    const {node, heading, label} = panel;
+    node.classList.add(`${KEY}-panel`);
+    node.tabIndex = -1;
+    node.setAttribute('role', 'dialog');
+    node.setAttribute('aria-label', heading);
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = `${KEY}-close`;
+    x.textContent = '×';
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', close);
+    node.append(x);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `btn ${KEY}-button`;
+    const long = document.createElement('span');   // left out on phones, so the row stays on one line
+    long.textContent = label[1];
+    button.append(label[0], long, label[2]);
+    button.setAttribute('aria-label', heading);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-expanded', 'false');
+    button.addEventListener('click', () => {
+      close();
+      shown = panel;
+      node.classList.add('is-open');
+      button.setAttribute('aria-expanded', 'true');
+      document.body.append(shade);
+      node.focus({preventScroll:true});
+    });
+    panel.button = button;
+    row.append(button);
+  }
+})();
+
+// MODULE 6: Hidden-suite notice v0.1.0 (0.4.5). Display only, sends nothing.
 // Another script's dungeon layout (e.g. the Dagorath Transform) can hide the game's
 // monster list with display:none. The Tracker toolbar, Navigator, Collect Loot and
 // Targeted Loot all live inside that list, so they vanish with it. Say so once.
