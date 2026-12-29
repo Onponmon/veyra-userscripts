@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Veyra | Guild Dungeon Suite
 // @namespace    https://veyragame.com/
-// @version      0.7.1
+// @version      0.7.3
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @author       Onponmon
@@ -20,6 +20,14 @@
 // Execution order: Tracker -> Direct Loot -> Navigator -> Targeted Loot -> Page layout -> Hidden-suite notice.
 // Keep existing localStorage and sessionStorage keys for migration.
 // Do not enable the three legacy scripts alongside this suite.
+//
+// v0.7.3 (2026-12-29, owner's landscape screenshot): phone cards in landscape: the EXP rate is no longer cut off and
+//    damage and EXP stay inside the card; five cards per row instead of six (owner).
+//
+// v0.7.2 (2026-12-29, owner's test of 0.7.1):
+//  - Loot icons on monsters you haven't joined too (Available to Join and Dead), with the damage needed, drop chance and
+//    HP left on hover. Grey on a living monster: less HP left than the item needs. From the loot tables Targeted Loot
+//    already reads, one per monster type: no extra requests.
 //
 // v0.7.1 (2026-12-29, owner's notes on 0.7.0):
 //  - The search box is gone (phones autocorrect monster names; the dropdown has them all).
@@ -431,7 +439,7 @@
      const bar = el('div');
      bar.id = `${KEY}-toolbar`;
 
-     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.7.1'));
+     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.7.3'));
 
      statusEl = el('span', `${KEY}-status`, `${joined.length}/${allCards.length} joined`);
      statusEl.setAttribute('role', 'status');
@@ -1085,6 +1093,7 @@
       ${R} .mon.dead .statrow { grid-column:2 / 4; margin-left:0!important; }
       ${R} .v-gdtl-annotation { grid-column:1 / 4; grid-row:4; }
       ${R} .v-gdtl-annotation .tl-text { display:flex; gap:8px; }
+      ${R} .v-gdtl-loot { grid-column:1 / 4; grid-row:5; padding-top:3px; }
       ${R} .v-gddlt-summary { grid-column:1 / 4; grid-row:5; display:flex; flex-wrap:wrap; align-items:center; gap:3px 10px; padding-top:3px; }
       ${R} .v-gddlt-top { display:flex; flex-wrap:wrap; gap:0 10px; }
       ${R} .v-gddlt-damage, ${R} .v-gddlt-xp { gap:4px; }
@@ -1093,10 +1102,14 @@
     }
     /* Landscape: a whole card fits between the bars. */
     @media (min-width:601px) and (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
-      ${R} .${KEY}-items { grid-template-columns:repeat(auto-fill,minmax(124px,1fr)); }
+      ${R} .${KEY}-items { grid-template-columns:repeat(auto-fill,minmax(max(130px,18%),1fr)); }
       ${R} .${KEY}-items > .mon > img { aspect-ratio:2/1; }
-      ${R} .mon .statrow { gap:5px!important; }
-      ${R} .mon .statpill { gap:2px!important; }
+      ${R} .mon .statrow { gap:4px!important; }
+      ${R} .mon .statpill { gap:1px!important; font-size:10px!important; letter-spacing:-.2px; }
+      ${R} .mon .statpill .icon { font-size:9px; }
+      ${R} .v-gddlt-summary { grid-template-columns:minmax(0,1fr); font-size:10.5px; }
+      ${R} .v-gddlt-damage > span { font-size:0; }
+      ${R} .v-gddlt-damage > span::after { content:'DMG'; font-size:10.5px; }
     }
   `;
   document.head.append(style);
@@ -1285,7 +1298,7 @@
   document.dispatchEvent(new CustomEvent('v-gdmn-ready', {detail:{instance, hall}}));
 })();
 
-// MODULE 4: Targeted Loot v0.3.0 (0.7.0: marks in the item list for the picked monster; same saved catalog)
+// MODULE 4: Targeted Loot v0.4.0 (0.7.2: loot icons on monsters not joined; 0.7.0: marks in the item list for the picked monster; same saved catalog)
 (() => {
   'use strict';
   const PREFIX = 'v-gdtl';
@@ -1490,6 +1503,37 @@
     if (box.parentElement !== card) card.append(box);
   }
 
+  // 0.7.2: the monster type's loot on a card you haven't joined, in the Tracker's icon style. A green frame stays
+  // reserved for joined monsters (requirement met). Redrawn only when the table was read again.
+  function renderLoot(e, table, dead) {
+    let box = e.card.querySelector(`.${PREFIX}-loot`);
+    if (!table) { box?.remove(); return; }
+    if (box?.dataset.read === String(table.savedAt)) return;
+    if (!box) {
+      box = document.createElement('div');
+      box.className = `${PREFIX}-loot v-gddlt-icons`;
+      placeAnnotation(e, box);
+    }
+    box.dataset.read = String(table.savedAt);
+    box.replaceChildren(...table.items.map(item => {
+      const short = !dead && e.hp.current != null && item.threshold != null && e.hp.current < item.threshold;
+      const icon = document.createElement('span');
+      icon.className = `v-gddlt-icon${short ? ' locked' : ''}`;
+      icon.title = [item.name, `DMG required: ${fmt(item.threshold)}`, `Drop chance: ${item.chance}`,
+        dead ? 'Dead, you did not join' : `HP left: ${fmt(e.hp.current)}${short ? ' (too little for this item)' : ''}`].join('\n');
+      icon.setAttribute('role', 'img');
+      icon.setAttribute('aria-label', icon.title.replace(/\n/g, ', '));
+      let src = '';
+      try { const u = new URL(item.image || '', location.href); if (item.image && u.origin === location.origin && /^https?:$/.test(u.protocol)) src = u.href; } catch {}
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+        icon.append(img);
+      } else icon.textContent = '?';
+      return icon;
+    }));
+  }
+
   function assess(e, item) {
     if (e.hp.current == null || item.threshold == null)
       return {cls:'', text:'⚪ HP or requirement unknown'};
@@ -1562,12 +1606,14 @@
     const drops = [], unread = [], low = [];
     for (const e of encounters) {
       const pills = [...e.card.querySelectorAll('.pill')].map(p=>fold(p.textContent));
-      const fight = !(e.card.classList.contains('dead') || pills.includes('dead')) &&
+      const dead = e.card.classList.contains('dead') || pills.includes('dead');
+      const fight = !dead &&
         pills.includes('not joined') &&
         !pills.some(p=>/ineligible|locked|unavailable|cannot join/.test(p));
       const table = catalog[fingerprint(e)];
       const loot = table?.items || [];
       const matches = selected ? loot.filter(item => fold(item.name) === selected) : [];
+      if (!pills.includes('joined')) renderLoot(e, table, dead);
       renderAnnotation(e, fight ? matches : []);
       if (!table) unread.push(e.id);
       if (matches.length) drops.push(e.id);

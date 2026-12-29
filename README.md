@@ -11,11 +11,11 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 | Piece | Version | Runs on | Install |
 | --- | --- | --- | --- |
-| Veyra - Mobile Interface | 0.4.30 | phones only (iPhone or Android) | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
+| Veyra - Mobile Interface | 0.4.31 | phones only (iPhone or Android) | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
 | Veyra - Desktop Compact | 0.2.5 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
 | Veyra - Active Wave Suite | 0.12.0 | computer + phone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.6.0 | computer + phone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
-| Veyra \| Guild Dungeon Suite | 0.7.1 | computer + phone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
+| Veyra \| Guild Dungeon Suite | 0.7.3 | computer + phone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
 | Veyra - Expedition Suite | 0.2.1 | computer + phone | [veyra-expedition-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js) |
 | Veyra - Completionist Tracker | 0.1.2 | computer only | [veyra-completionist-tracker.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-completionist-tracker.user.js) |
 

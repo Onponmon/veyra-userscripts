@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.30
+// @version      0.4.31
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -166,6 +166,9 @@
  *        buy without asking again.
  * 0.4.30 (12/29, user request): "Skip animation" (0.4.25) removed; the winter event page has its own skip toggle now. The
  *        compact rewards popup stays.
+ * 0.4.31 (12/29, user request): wave pages in landscape: five small cards per row (four on small phones) instead of two rows
+ *        side by side; a tap on the picture selects the monster. Battle pages: Possible Loot as short rows with 40px pictures
+ *        (72px before), three per row in landscape; the rarity shows in the section title only.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -188,7 +191,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.30';
+    const VERSION = '0.4.31';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -1824,6 +1827,18 @@ ${T} .${P}-fold-box::after{content:var(--${P}-sum,"") "  ▸";position:absolute;
   font:600 12px/20px system-ui,-apple-system,'Segoe UI',sans-serif;color:#cfd4ff;font-variant-numeric:tabular-nums;}
 ${T} .${P}-fold-box.${P}-unfold::after{content:"▾";}
 ${T} .loot-card .loot-desc{display:none!important;}
+/* 0.4.31: Possible Loot as short rows: 40px picture, name, "Drop" and "DMG req" on one line. The rarity is the section title. */
+${T} .loot-grid{margin-top:4px!important;}
+${T} .loot-grid .tier-head{margin:8px 0 4px!important;font-size:13px!important;}
+${T} .loot-grid .loot-row{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:5px!important;}
+${T} .loot-grid .loot-card{width:auto!important;box-sizing:border-box;align-items:center;gap:9px!important;padding:5px 7px!important;border-radius:9px!important;box-shadow:none!important;}
+${T} .loot-grid .loot-img-wrap{flex:0 0 40px!important;width:40px!important;height:40px!important;border-radius:7px!important;}
+${T} .loot-grid .loot-name{font-size:13px!important;line-height:1.25!important;margin:0!important;}
+${T} .loot-grid .loot-stats{margin-top:2px!important;gap:4px 10px!important;}
+${T} .loot-grid .loot-stats .chip{padding:0!important;border:0!important;background:none!important;font-size:11.5px!important;line-height:1.3!important;}
+${T} .loot-grid .loot-row .tierchip{display:none!important;}
+${T} .loot-grid .lock-badge{font-size:0!important;bottom:1px!important;right:1px!important;padding:1px 2px!important;border-radius:5px!important;background:rgba(0,0,0,.72)!important;}
+${T} .loot-grid .lock-badge::after{content:"🔒";font-size:10px;line-height:1.2;}
 ${T} .player-card.${P}-gone{display:none!important;}
 /* Monster header (0.3.5): name left, race chip right (where the page-load HP text was; the red bar below
    has the live HP). Highlighted: quests ask for races (Goblins, Orcs, Lizardmen…). */
@@ -2033,6 +2048,35 @@ body.${P}-evt:has(#content > #court) #guardian{height:230px!important;}
 body.${P}-evt:has(#content > #court) :is(#foes,.pass-offers){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 body.${P}-evt:has(#content > #court) #days{grid-template-columns:repeat(7,minmax(0,1fr))!important;}
 body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 12px!important;}
+/* 0.4.31: wave monsters as small cards, like the Guild Dungeon Suite's; one fits between the top bar and the sheet. The
+   picture is the select box (the game's own label laid over it); name, HP bar or HP text open the details as before. */
+${B} .monster-container{grid-template-columns:repeat(auto-fill,minmax(max(130px,18%),1fr))!important;gap:6px!important;align-items:stretch!important;}
+${C},${C}.${P}-sel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto;
+  grid-template-areas:"thumb" "name" "hp" "hpt" "met" "loot" "act";padding:6px!important;}
+${C}.${P}-open{grid-column:span 2;grid-template-areas:"thumb" "name" "hp" "hpt" "met" "loot" "act" "race" "stats";}
+${C} > img.monster-img{width:100%!important;height:60px!important;object-position:50% 25%;}
+${C} > h3{font-size:12.5px!important;margin:3px 0 0!important;}
+${C} .pickWrap{grid-area:thumb;z-index:3;min-height:0;align-items:flex-start;justify-content:flex-start;padding:4px!important;
+  background:none!important;border:2px solid transparent!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+${C} .pickWrap:has(input:checked){border-color:#4be08a!important;background:rgba(0,255,140,.12)!important;}
+${C} > .hp-bar{height:6px!important;margin:3px 0 0!important;}
+${C} > .${P}-hp{justify-self:start;margin-top:2px!important;}
+${C} > .${P}-dt,${C} > .vws-slot.vws-slot-timer{grid-area:thumb;align-self:end;justify-self:end;z-index:4!important;margin:0 3px 3px 0!important;pointer-events:none;}
+${C} > .vws-slot.vws-slot-timer,${C} > .${P}-dt .death-timer,${C} > .death-timer.${P}-dt{padding:1px 5px!important;font-size:10px!important;background:rgba(0,0,0,.78)!important;}
+${C} > .vws-slot.vws-slot-metrics,${C} > .vws-slot.vws-slot-metrics.is-dead,${C} > .monster-select-row > .party-chip{margin:3px 0 0!important;}
+${C} > .vws-slot.vws-slot-loot{align-self:start;margin:3px 0 0!important;padding:0!important;border:0!important;background:none!important;}
+${C} > .vws-slot-loot .vws-loot-head{display:none!important;}
+${C} > .vws-slot-loot .vws-item{width:22px!important;height:22px!important;}
+${C} > .${P}-act{justify-self:stretch;margin:5px 0 0!important;}
+${C} > .${P}-act > *,${C} > .${P}-act a > button{flex:1 1 0;width:100%;min-width:0;}
+${C} > .${P}-act .join-btn,${C} > .${P}-act .continue-btn,${C} > .${P}-act button,${C} > .${P}-act.join-btn,${C} > .${P}-act.continue-btn{
+  padding:6px 4px!important;font-size:12px!important;text-align:center;overflow:hidden;text-overflow:ellipsis;}
+${C} > .${P}-act .continue-btn,${C} > .${P}-act-join > button.join-btn{font-size:0!important;}
+${C} > .${P}-act > a.join-btn{display:flex!important;align-items:center;justify-content:center;}
+${C} > .vws-slot-claim{margin:4px 0 0!important;}
+${C} > .vws-slot-claim .vws-claim-btn{flex:1 1 100%;padding-left:4px!important;padding-right:4px!important;}
+${T} .loot-grid .loot-stats{gap:0 6px!important;}
+${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
 }
 `;
         (document.head || document.documentElement).appendChild(style);
