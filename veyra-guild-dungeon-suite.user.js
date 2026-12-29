@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Veyra | Guild Dungeon Suite
 // @namespace    https://veyragame.com/
-// @version      0.4.5
+// @version      0.5.0
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @author       Onponmon
@@ -20,6 +20,18 @@
 // Execution order: Tracker -> Direct Loot -> Navigator -> Targeted Loot.
 // Keep existing localStorage and sessionStorage keys for migration.
 // Do not enable the three legacy scripts alongside this suite.
+//
+// v0.5.0 (2026-12-29, owner request; preview approved the same day):
+//  - The floor's monsters are compact picture cards (the game's own rows, restyled): picture, HP left, stats, my
+//    damage, expected EXP, loot threshold icons, Loot / View / Fight. Two per row on phones.
+//  - Five groups: In Combat, Loot Available, Available to Join, Looted, Did Not Join (the last two folded). A looted
+//    monster moves to Looted at once; the page no longer reloads after a claim.
+//  - One control block instead of three toolbars: search, Hide dead, Hide pictures, one button per monster type,
+//    Targeted Loot's item list, Reset view, the Tracker's status line. On phones all but the search fold behind Filters.
+//    All Monsters / Grouped / Recount and the folds per monster name are gone.
+//  - "Loot these N": shown only while a filter narrows the lootable monsters. One tap claims exactly the ones on
+//    screen, one after another (each checked first, never retried, tap again to stop), then one reward summary. The
+//    game's own Loot All stays the only button for everything.
 //
 // v0.4.5 (2026-12-04, from the Dagorath review):
 //  - Hidden-suite notice: when another script's dungeon layout hides the game's
@@ -45,7 +57,7 @@
 //  - Phone (<=600px) only: Tracker shows MY DMG + Expected EXP side by side and the
 //    loot count beside its icons; Navigator and Targeted Loot hide their help lines.
 
-// MODULE 1: Damage & Loot Tracker v0.2.4 (exact EXP cap from #yourStats data, EXP rounds down)
+// MODULE 1: Damage & Loot Tracker v0.3.0 (0.5.0: compact lines for the picture cards; same reads and numbers)
  (() => {
    'use strict';
 
@@ -137,306 +149,59 @@
      style.textContent = `
        #${KEY}-toolbar {
          display:flex;
+         flex:1 1 100%;
          flex-wrap:wrap;
          align-items:center;
-         gap:7px;
-         margin:8px 0 12px;
-         padding:8px 10px;
-         border:1px solid #35405b;
-         border-radius:9px;
-         background:#181d2c;
-         color:#e6ebfa;
-         font:11px/1.45 Arial,sans-serif;
+         gap:6px 8px;
+         color:#a7b3ce;
+         font:12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
        }
+       #${KEY}-toolbar .${KEY}-status { flex:1 1 125px; }
+       #${KEY}-toolbar button { font-size:12px; padding:4px 9px; }
+       #${KEY}-toolbar button.is-stop:disabled { display:none; }
 
-       #${KEY}-toolbar .${KEY}-title {
-         font-weight:800;
-         white-space:nowrap;
-       }
-
-       #${KEY}-toolbar .${KEY}-status {
-         flex:1 1 125px;
-         color:#b1bcdb;
-       }
-
-       #${KEY}-toolbar button {
-         border:1px solid #495876;
-         border-radius:6px;
-         background:#2a344f;
-         color:#f1f5ff;
-         font:inherit;
-         padding:5px 9px;
-         cursor:pointer;
-         margin:0;
-         box-shadow:none;
-       }
-
-       #${KEY}-toolbar button:disabled {
-         opacity:.4;
-         cursor:default;
-       }
-
-       .mon.${KEY}-enhanced {
-         display:grid !important;
-         grid-template-columns:36px minmax(0, 1fr) minmax(148px, 42%);
-         align-items:stretch !important;
-         column-gap:8px !important;
-         row-gap:0 !important;
-         box-sizing:border-box;
-       }
-
-       .mon.${KEY}-enhanced > .${KEY}-portrait {
-         grid-column:1;
-         grid-row:1;
-         min-width:0;
-         max-width:100%;
-         align-self:center;
-       }
-
-       .mon.${KEY}-enhanced > .${KEY}-native {
-         grid-column:2;
-         grid-row:1;
-         min-width:0 !important;
-         width:100%;
-         display:flex;
-         flex-direction:column;
-         align-self:stretch;
-       }
-
-       .mon.${KEY}-enhanced > .${KEY}-summary {
-         grid-column:3;
-         grid-row:1;
-         min-width:0;
-         align-self:stretch;
-       }
-
-       .${KEY}-native .${KEY}-native-actions {
-         margin-top:auto !important;
-         padding-top:7px;
-       }
-
-       .${KEY}-native .hp-bar,
-       .${KEY}-native .hpbar,
-       .${KEY}-native .hp-track,
-       .${KEY}-native .health-bar,
-       .${KEY}-native .hp-wrap,
-       .${KEY}-native .progress {
-         max-width:190px !important;
-       }
-
+       /* Without the Navigator's cards the block takes its own line under the game's row. */
+       .mon.${KEY}-enhanced { flex-wrap:wrap; }
        .${KEY}-summary {
-         box-sizing:border-box;
-         display:flex;
-         flex-direction:column;
-         gap:12px;
-         padding:0 0 0 10px;
-         border-left:1px solid #39425b;
-         font:11px/1.35 Arial,sans-serif;
-         color:#dce1f1;
-       }
-
-       .${KEY}-top {
-         display:flex;
-         flex-direction:column;
-         gap:10px;
-       }
-
-       .${KEY}-damage {
-         border:1px solid #31845d;
-         border-radius:6px;
-         padding:6px 8px;
-         text-align:center;
-         font-size:11px;
-         font-weight:800;
-         background:#153a30;
-         color:#9bf3be;
-         font-variant-numeric:tabular-nums;
-         overflow-wrap:anywhere;
-         white-space:nowrap;
-       }
-
-       .${KEY}-damage.is-zero {
-         background:#2a2d3c;
-         border-color:#565c6b;
-         color:#cbd1dc;
-       }
-
-       .${KEY}-xp {
-         display:flex;
-         align-items:center;
-         justify-content:center;
-         gap:6px;
-         padding:6px 8px;
-         text-align:center;
-
-         border-radius:7px;
-         border:1px solid #685087;
-         background:linear-gradient(125deg, rgba(103,56,148,.22), rgba(54,35,84,.24));
-         font-size:11px;
-         font-weight:800;
-         font-variant-numeric:tabular-nums;
-         white-space:nowrap;
-       }
-
-       .${KEY}-xp-label {
-         color:#d6a5ff;
-         font-size:11px;
-         font-weight:800;
-       }
-
-       .${KEY}-xp-value {
-         color:#ffffff;
-         font-size:11px;
-         font-weight:800;
-       }
-
-       .${KEY}-message {
-         font-size:10px;
-         color:#aeb9d8;
-         overflow-wrap:anywhere;
-       }
-
-       .${KEY}-error {
-         color:#ffc0c0;
-       }
-
-       .${KEY}-loot {
-         margin-top:auto;
-         padding-top:10px;
-         border-top:1px solid rgba(81,87,120,.55);
-         display:flex;
-         flex-direction:column;
-         align-items:flex-end;
-         gap:8px;
-         min-width:0;
-       }
-
-       .${KEY}-count {
-         color:#b4c4e6;
-         font-size:10px;
-         text-align:right;
-         line-height:1.2;
-       }
-
-       .${KEY}-icons {
-         display:flex;
-         flex-wrap:wrap;
-         justify-content:flex-end;
-         align-items:center;
+         order:1;
+         flex:1 1 100%;
+         display:grid;
          gap:4px;
          min-width:0;
-         max-width:100%;
+         color:#dce1f1;
+         font:12px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;
+         font-variant-numeric:tabular-nums;
        }
-
+       #v-gdmn-root .${KEY}-summary { flex:none; }
+       .${KEY}-top { display:grid; gap:4px; min-width:0; }
+       .${KEY}-damage, .${KEY}-xp { display:flex; justify-content:space-between; gap:6px; white-space:nowrap; }
+       .${KEY}-damage b { color:#9bf3be; }
+       .${KEY}-damage.is-zero b { color:#cbd1dc; }
+       .${KEY}-xp b { color:#d6a5ff; }
+       .${KEY}-message { color:#aeb9d8; overflow-wrap:anywhere; }
+       .${KEY}-error { color:#ffc0c0; }
+       .${KEY}-loot { min-width:0; }
+       .${KEY}-count { color:#b4c4e6; }
+       .${KEY}-icons { display:flex; flex-wrap:wrap; gap:3px; }
        .${KEY}-icon {
          display:inline-flex;
          align-items:center;
          justify-content:center;
-         width:28px;
-         height:28px;
          box-sizing:border-box;
-         flex:0 0 28px;
-         position:relative;
+         width:22px;
+         height:22px;
+         flex:none;
          border:1px solid #46516d;
-         border-radius:6px;
+         border-radius:5px;
          background:#141b29;
          overflow:hidden;
        }
-
-       .${KEY}-icon img {
-         width:100%;
-         height:100%;
-         object-fit:cover;
-         display:block;
-       }
-
-       .${KEY}-icon.met {
-         border-color:#35d56e;
-         box-shadow:0 0 0 1px rgba(32,153,80,.35);
-       }
-
-       .${KEY}-icon.locked {
-         border-color:#5a6276;
-       }
-
-       .${KEY}-icon.locked img {
-         filter:grayscale(1) brightness(.55);
-         opacity:.75;
-       }
-
-       .${KEY}-icon.unknown {
-         border-style:dashed;
-       }
-
-       @media (max-width:600px) {
-         .mon.${KEY}-enhanced {
-           grid-template-columns:36px minmax(0,1fr);
-           row-gap:9px !important;
-         }
-
-         .mon.${KEY}-enhanced > .${KEY}-summary {
-           grid-column:1 / -1;
-           grid-row:2;
-           border-left:0;
-           border-top:1px solid #39425b;
-           padding:8px 0 0;
-           gap:6px;
-         }
-
-         .${KEY}-native .${KEY}-native-actions {
-           margin-top:0 !important;
-         }
-
-         /* v0.2.3: MY DMG and Expected EXP side by side instead of two stacked bars. */
-         .${KEY}-top {
-           flex-direction:row;
-           gap:6px;
-         }
-
-         .${KEY}-top > * {
-           flex:1 1 0;
-           min-width:0;
-           padding:5px 6px;
-           overflow:hidden;
-           text-overflow:ellipsis;
-         }
-
-         /* v0.2.3: "n/m thresholds met" on the same line as the icons. */
-         .${KEY}-loot {
-           margin-top:0;
-           padding-top:6px;
-           flex-direction:row;
-           align-items:center;
-           justify-content:space-between;
-           gap:6px;
-         }
-
-         .${KEY}-count {
-           text-align:left;
-           flex:0 0 auto;
-         }
-
-         .${KEY}-icons {
-           flex-wrap:nowrap;
-           overflow-x:auto;
-           scrollbar-width:none;
-           gap:3px;
-         }
-
-         .${KEY}-icons::-webkit-scrollbar {
-           display:none;
-         }
-
-         .${KEY}-icon {
-           width:24px;
-           height:24px;
-           flex-basis:24px;
-         }
-
-         .${KEY}-xp {
-           gap:4px;
-         }
-       }
+       /* !important: the game's and the Mobile Interface's ".mon img" sizes */
+       .${KEY}-icon img { width:100%!important; height:100%!important; border:0!important; border-radius:0!important; object-fit:cover; display:block; }
+       .${KEY}-icon.met { border-color:#35d56e; }
+       .${KEY}-icon.locked { border-color:#5a6276; }
+       .${KEY}-icon.locked img { filter:grayscale(1) brightness(.55); }
+       .${KEY}-icon.unknown { border-style:dashed; }
      `;
      document.head.append(style);
    }
@@ -445,19 +210,11 @@
      if (entry.summary) return entry;
 
      entry.card.classList.add(`${KEY}-enhanced`);
-     entry.native.classList.add(`${KEY}-native`);
-     if (entry.portrait) entry.portrait.classList.add(`${KEY}-portrait`);
-
-     const actionBlock = entry.link.parentElement;
-     if (actionBlock && entry.native.contains(actionBlock)) {
-       actionBlock.classList.add(`${KEY}-native-actions`);
-     }
-
      entry.summary = el('div', `${KEY}-summary`);
      entry.top = el('div', `${KEY}-top`);
      entry.loot = el('div', `${KEY}-loot`);
 
-     entry.top.append(el('span', `${KEY}-message`, 'MY DMG · queued'));
+     entry.top.append(el('span', `${KEY}-message`, 'My DMG · queued'));
      entry.summary.append(entry.top, entry.loot);
      entry.card.append(entry.summary);
 
@@ -572,17 +329,17 @@
 
      const damage = el(
        'div',
-       `${KEY}-damage${report.damage === 0 ? ' is-zero' : ''}`,
-       report.damage === null ? 'MY DMG —' : `MY DMG ${fmt.format(report.damage)}`
+       `${KEY}-damage${report.damage === 0 ? ' is-zero' : ''}`
      );
+     damage.append(el('span', '', 'My DMG'), el('b', '', report.damage === null ? '—' : fmt.format(report.damage)));
      damage.title = 'Personal damage recorded for this encounter';
      entry.top.append(damage);
 
      const xp = estimatedBaseXp(entry, report);
      const xpPanel = el('div', `${KEY}-xp`);
 
-     const xpLabel = el('span', `${KEY}-xp-label`, 'Expected EXP:');
-     const xpValue = el('span', `${KEY}-xp-value`, xp ? `≈ ${fmt.format(xp.value)}` : '—');
+     const xpLabel = el('span', `${KEY}-xp-label`, 'EXP');
+     const xpValue = el('b', `${KEY}-xp-value`, xp ? `≈ ${fmt.format(xp.value)}` : '—');
 
      xpPanel.append(xpLabel, xpValue);
      xpPanel.title = xp
@@ -634,26 +391,22 @@
        icons.append(icon);
      }
 
-     const count = el(
-       'span',
-       `${KEY}-count`,
-       !report.items.length
-         ? 'No loot entries'
-         : known === report.items.length
-           ? `${met}/${report.items.length} thresholds met`
-           : `${report.items.filter(i => i.siteState === 'unlocked').length}/${report.items.length} game-unlocked`
-     );
-
-     count.title = 'Meeting an item threshold only unlocks its drop chance; it does not guarantee a drop.';
-
-     entry.loot.replaceChildren(count, icons);
+     if (!report.items.length) {
+       entry.loot.replaceChildren(el('span', `${KEY}-count`, 'No loot entries'));
+       return;
+     }
+     icons.title = (known === report.items.length
+       ? `${met}/${report.items.length} thresholds met`
+       : `${report.items.filter(i => i.siteState === 'unlocked').length}/${report.items.length} game-unlocked`) +
+       '\nMeeting an item threshold only unlocks its drop chance; it does not guarantee a drop.';
+     entry.loot.replaceChildren(icons);
    }
 
    function installToolbar() {
      const bar = el('div');
      bar.id = `${KEY}-toolbar`;
 
-     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.4.5'));
+     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.5.0'));
 
      statusEl = el('span', `${KEY}-status`, `${joined.length}/${allCards.length} joined`);
      statusEl.setAttribute('role', 'status');
@@ -661,12 +414,19 @@
 
      refreshButton = el('button', '', 'Refresh');
      refreshButton.type = 'button';
-     refreshButton.addEventListener('click', () => scan(true));
+     refreshButton.title = 'Reads your damage and the loot tables again';
+     refreshButton.addEventListener('click', () => {
+       document.dispatchEvent(new CustomEvent('v-gdtl-refresh'));
+       if (joined.length) scan(true);
+     });
      bar.append(refreshButton);
 
-     stopButton = el('button', '', 'Stop');
+     stopButton = el('button', 'is-stop', 'Stop');
      stopButton.type = 'button';
-     stopButton.addEventListener('click', stop);
+     stopButton.addEventListener('click', () => {
+       document.dispatchEvent(new CustomEvent('v-gdtl-stop'));
+       stop();
+     });
      bar.append(stopButton);
 
      allCards[0].parentElement?.insertBefore(bar, allCards[0]);
@@ -738,7 +498,7 @@
      let failed = 0;
 
      for (const entry of queue) {
-       message(entry, 'MY DMG · queued');
+       message(entry, 'My DMG · queued');
      }
 
      const progress = () => {
@@ -753,14 +513,14 @@
      async function worker() {
        while (token === scanId && cursor < queue.length) {
          const entry = queue[cursor++];
-         message(entry, 'MY DMG · loading…');
+         message(entry, 'My DMG · loading…');
 
          try {
            await fetchOne(entry, force, token);
          } catch (e) {
            if (token !== scanId) return;
            failed++;
-           message(entry, `MY DMG · unavailable (${e.message})`, true);
+           message(entry, `My DMG · unavailable (${e.message})`, true);
            console.warn(`[${KEY}] ${entry.dgmid}:`, e.message);
          }
 
@@ -802,7 +562,8 @@
    }
  })();
 
- // MODULE 2: Direct Loot v0.2.1 (also reads EXP/gold from a nested `rewards` reply; independent module, shared installation)
+ // MODULE 2: Direct Loot v0.3.0 (0.5.0: "Loot these N", one summary for several claims, no reload). The only module that
+ // sends a game request, and only after a tap on Loot or Loot these N.
  (() => {
    'use strict';
    const KEY = 'v-gddl';
@@ -811,13 +572,15 @@
    const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
    const style = document.createElement('style');
    style.textContent = `
-     .${KEY}-button {display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 11px;margin-left:7px;border:1px solid #80652f;border-radius:9px;background:#302819;color:#f2d591;font:700 12px system-ui,sans-serif;cursor:pointer;vertical-align:middle}
-     .${KEY}-button:hover:not(:disabled) {background:#44351d;border-color:#c59b48}
+     .${KEY}-button {order:-1;padding:8px 12px;margin-left:7px;border:1px solid #c59b48!important;border-radius:10px;background:#302819!important;color:#f2d591!important;font-weight:700!important;cursor:pointer}
+     .${KEY}-button:hover:not(:disabled) {background:#44351d!important}
      .${KEY}-button:disabled {opacity:.65;cursor:default}
-     .${KEY}-message {display:block;margin-top:7px;font:12px system-ui,sans-serif;color:#b9bbd1}
+     .${KEY}-message {flex:1 1 100%;display:block;font:12px/1.35 system-ui,sans-serif;color:#b9bbd1;overflow-wrap:anywhere}
+     .${KEY}-message:empty {display:none}
      .${KEY}-message[data-error="true"] {color:#ffaaa5}
    `;
    document.head.appendChild(style);
+   const BATCH_GAP_MS = 300;
    const inFlight = new Set();
    const attempted = new Set();
 
@@ -903,63 +666,68 @@
      }
      addItems(data.items);
      addItems(data.ranking_rewards);
-     return {summary:{processed:1,exp,gold},items,note:String(data.note || '').trim(),plainMessage};
+     return {count:1, exp, gold, items, note:String(data.note || '').trim()};
+   }
+
+   // Several claims in one summary: EXP and gold added up (null = the game gave none), the same item counted together.
+   function mergeRewards(list) {
+     const sum = key => list.every(r => r[key] === null) ? null : list.reduce((n, r) => n + (r[key] ?? 0), 0);
+     const items = new Map();
+     for (const item of list.flatMap(r => r.items)) {
+       const id = JSON.stringify([item.NAME, item.TIER]);
+       if (items.has(id)) items.get(id).QTY += item.QTY;
+       else items.set(id, {...item});
+     }
+     return {count:list.length, exp:sum('exp'), gold:sum('gold'), items:[...items.values()],
+       note:[...new Set(list.map(r => r.note).filter(Boolean))].join(' ')};
    }
 
    function openRewardModal(rewards) {
-     const modal = document.getElementById('lootAllModal');
-     if (!modal || typeof window.openLootAllModal !== 'function' ||
-         typeof window.closeLootAllModal !== 'function') return false;
+     if (!document.getElementById('lootAllModal') || typeof window.openLootAllModal !== 'function') return false;
      window.openLootAllModal({
-       processed:1, exp:rewards.summary.exp ?? 0, gold:rewards.summary.gold ?? 0
+       processed:rewards.count, exp:rewards.exp ?? 0, gold:rewards.gold ?? 0
      }, rewards.items, rewards.note);
-     const summary = document.getElementById('lootAllSummary');
-     if (summary) {
-       const chips = summary.querySelectorAll('.loot-chip');
-       if (chips.length >= 4) {
-         const nf = new Intl.NumberFormat();
-         chips[0].textContent = 'Monsters: 1';
-         chips[1].textContent = rewards.summary.exp === null ? 'EXP: —' : `EXP: ${nf.format(rewards.summary.exp)}`;
-         chips[2].textContent = rewards.summary.gold === null ? 'Gold: —' : `Gold: ${nf.format(rewards.summary.gold)}`;
-         chips[3].textContent = `Items: ${nf.format(rewards.items.length)}`;
-       }
-     }
-     try { window.eval('lootAllReloadOnClose = true'); } catch {}
-     const closeButton = modal.querySelector('.lootall-actions button');
-     if (closeButton && !closeButton.dataset.vGddlReload) {
-       closeButton.dataset.vGddlReload = '1';
-       closeButton.addEventListener('click', () => location.reload());
+     const chips = document.querySelectorAll('#lootAllSummary .loot-chip');
+     if (chips.length >= 4) {
+       const nf = new Intl.NumberFormat();
+       chips[0].textContent = `Monsters: ${nf.format(rewards.count)}`;
+       chips[1].textContent = rewards.exp === null ? 'EXP: —' : `EXP: ${nf.format(rewards.exp)}`;
+       chips[2].textContent = rewards.gold === null ? 'Gold: —' : `Gold: ${nf.format(rewards.gold)}`;
+       chips[3].textContent = `Items: ${nf.format(rewards.items.reduce((n, item) => n + item.QTY, 0))}`;
      }
      return true;
    }
 
-   function showSuccess(entry, button, status, data) {
-     button.textContent = '✓ Loot Claimed';
-     button.disabled = true;
-     const pill = [...entry.card.querySelectorAll('.pill')]
-       .find(el => clean(el.textContent) === 'not looted');
+   const announce = detail => document.dispatchEvent(new CustomEvent('v-gddl-state', {detail:{instance:instanceId, ...detail}}));
+
+   function markLooted(entry) {
+     entry.button.textContent = '✓ Looted';
+     const pill = [...entry.card.querySelectorAll('.pill')].find(el => clean(el.textContent) === 'not looted');
      if (pill) {
        pill.textContent = 'looted';
        pill.classList.remove('pill-warn');
        pill.removeAttribute('title');
      }
-     const rewards = normalizeRewards(data);
-     message(status, 'Loot claimed. Close the reward dialog to refresh the dungeon.');
-     if (!openRewardModal(rewards)) {
-       message(status, 'Loot claimed successfully. Refresh the page to update rewards.', true);
-       button.textContent = '✓ Claimed — Refresh';
-       button.disabled = false;
-       button.addEventListener('click', () => location.reload(), {once:true});
+     message(entry.status, '');
+     // Keep the count on the game's own Loot All right, since the page no longer reloads.
+     const all = document.getElementById('lootAllBtn');
+     const left = Number(all?.textContent.match(/\((\d+)\)/)?.[1]);
+     if (all && left > 0) {
+       all.textContent = all.textContent.trim().replace(/\(\d+\)/, `(${left - 1})`);
+       if (left === 1) all.disabled = true;
      }
+     announce({});
    }
 
-   async function claim(entry, button, status) {
-     const id = entry.dgmid;
-     if (inFlight.has(id) || attempted.has(id)) return;
+   // One claim: verify, send once. Returns 'looted' (with rewards), 'unsent' (nothing was submitted) or 'unsure'
+   // (submitted, not confirmed: never sent again from this page).
+   async function claim(entry) {
+     const {dgmid:id, button, status} = entry;
+     if (inFlight.has(id) || attempted.has(id)) return {result:'unsent'};
      inFlight.add(id);
      button.disabled = true;
-     button.textContent = 'Verifying...';
-     message(status, 'Checking native battle eligibility...');
+     button.textContent = 'Checking…';
+     message(status, '');
      try {
        const userId = await inspectBattle(entry);
        if (!getEncounter(entry.card)) throw new Error('Encounter is no longer marked lootable.');
@@ -967,9 +735,9 @@
        body.set('instance_id', instanceId);
        body.set('dgmid', id);
        body.set('user_id', userId);
-       button.textContent = 'Claiming...';
-       message(status, 'Submitting individual loot claim...');
+       button.textContent = 'Looting…';
        attempted.add(id);
+       entry.card.classList.add(`${KEY}-tried`);
        const response = await fetch(new URL('/dungeon_loot.php', location.origin).href, {
          method:'POST', credentials:'same-origin',
          headers:{'Content-Type':'application/x-www-form-urlencoded'},
@@ -981,25 +749,70 @@
        catch { throw new Error('Unexpected server response. Verify loot status before retrying.'); }
        if (!response.ok || data?.status !== 'success')
          throw new Error(data?.message || `Claim not confirmed (HTTP ${response.status}).`);
-       showSuccess(entry, button, status, data);
+       const rewards = normalizeRewards(data);
+       markLooted(entry);
+       return {result:'looted', rewards};
      } catch (error) {
        const submitted = attempted.has(id);
-       button.textContent = submitted ? '⚠ Check Loot' : '🎁 Collect Loot';
+       button.textContent = submitted ? '⚠ Check' : '🎁 Loot';
        button.disabled = submitted;
-       message(status, `${error.message} ${submitted ?
-         'Open View to verify the result. No automatic retry.' : 'No claim was submitted.'}`, true);
-       if (!submitted) button.disabled = false;
+       message(status, submitted ? 'Not confirmed. Open View to check.' : 'Not sent. You can try again.', true);
+       status.title = error.message;
+       console.warn(`[${KEY}] ${id}:`, error.message);
+       announce({});
+       return {result:submitted ? 'unsure' : 'unsent'};
      } finally { inFlight.delete(id); }
    }
 
-   let installed = 0;
+   async function claimOne(entry) {
+     const {result, rewards} = await claim(entry);
+     if (result === 'looted') openRewardModal(rewards);
+   }
+
+   // "Loot these N" (Monster Navigator button): the given encounters one after another, then one summary. A claim that
+   // couldn't be confirmed ends the run; so do three in a row that couldn't be sent (offline, logged out).
+   const entries = new Map();
+   let running = false;
+   let stopAsked = false;
+   async function claimMany(ids) {
+     if (running) return;
+     const queue = ids.map(id => entries.get(id)).filter(e => e && getEncounter(e.card) && !attempted.has(e.dgmid));
+     if (!queue.length) return;
+     running = true;
+     stopAsked = false;
+     const looted = [];
+     let unsent = 0;
+     try {
+       for (let i = 0; i < queue.length && !stopAsked && unsent < 3; i++) {
+         announce({running:true, current:i + 1, total:queue.length});
+         const {result, rewards} = await claim(queue[i]);
+         if (result === 'unsure') break;
+         if (result === 'looted') { looted.push(rewards); unsent = 0; } else unsent++;
+         if (i + 1 < queue.length) await new Promise(resolve => setTimeout(resolve, BATCH_GAP_MS));
+       }
+     } finally {
+       running = false;
+       announce({running:false});
+     }
+     if (!looted.length) return;
+     const total = mergeRewards(looted);
+     if (looted.length < queue.length)
+       total.note = `${looted.length} of ${queue.length} looted. The rest are still under Loot Available. ${total.note}`.trim();
+     openRewardModal(total);
+   }
+   document.addEventListener('v-gddl-stop', () => { stopAsked = true; });
+   document.addEventListener('v-gddl-batch', event => {
+     const d = event.detail;
+     if (d?.instance === instanceId && Array.isArray(d.ids)) claimMany(d.ids.map(String));
+   });
+
    document.querySelectorAll('.mon').forEach(card => {
      const entry = getEncounter(card);
      if (!entry || card.querySelector(`.${KEY}-button`)) return;
      const button = document.createElement('button');
      button.type = 'button';
      button.className = `${KEY}-button`;
-     button.textContent = '🎁 Collect Loot';
+     button.textContent = '🎁 Loot';
      button.title = 'Claim loot from this encounter only';
      const status = document.createElement('span');
      status.className = `${KEY}-message`;
@@ -1007,492 +820,361 @@
      status.setAttribute('aria-live', 'polite');
      entry.link.insertAdjacentElement('afterend', button);
      button.insertAdjacentElement('afterend', status);
-     button.addEventListener('click', () => claim(entry, button, status));
-     installed++;
+     button.addEventListener('click', () => claimOne(entry));
+     entry.button = button;
+     entry.status = status;
+     entries.set(entry.dgmid, entry);
    });
-   console.info(`[${KEY}] v0.2.0: ${installed} eligible buttons; instance ${instanceId}.`);
  })();
 
-// MODULE 3: Monster Navigator v0.2.4 (unchanged logic; phone CSS only)
+// MODULE 3: Monster Navigator v0.3.0 (0.5.0: picture cards, five groups, search, monster types, Loot these N)
+// Moves and restyles the game's own rows; never clones or deletes them. Sends nothing: "Loot these N" only tells
+// Direct Loot which encounters are on screen.
 (() => {
   'use strict';
   const KEY = 'v-gdmn';
   if (document.getElementById(`${KEY}-root`)) return;
   const params = new URLSearchParams(location.search);
-  if (!/^\d+$/.test(params.get('instance_id') || '') ||
-      !/^\d+$/.test(params.get('location_id') || '')) return;
+  const instance = params.get('instance_id');
+  const hall = params.get('location_id');
+  if (!/^\d+$/.test(instance || '') || !/^\d+$/.test(hall || '')) return;
 
-  const cards = [...document.querySelectorAll('.mon')].filter(card => {
-    const link = card.querySelector('a[href*="battle.php"]');
-    if (!link) return false;
+  const encounterId = card => {
     try {
-      const u = new URL(link.href, location.href);
-      return u.origin === location.origin &&
-        u.pathname.endsWith('/battle.php') &&
-        u.searchParams.get('instance_id') === params.get('instance_id') &&
-        /^\d+$/.test(u.searchParams.get('dgmid') || '');
-    } catch { return false; }
-  });
+      const u = new URL(card.querySelector('a[href*="battle.php"]').href, location.href);
+      const id = u.searchParams.get('dgmid');
+      return u.origin === location.origin && u.pathname.endsWith('/battle.php') &&
+        u.searchParams.get('instance_id') === instance && /^\d+$/.test(id || '') ? id : null;
+    } catch { return null; }
+  };
+  const cards = [...document.querySelectorAll('.mon')].filter(encounterId);
   if (!cards.length) return;
-
   const parent = cards[0].parentElement;
   if (!parent || !cards.every(card => card.parentElement === parent)) return;
 
   const groups = [
-    {id:'loot', label:'Loot Available', icon:'🎁'},
-    {id:'active', label:'Joined / Active', icon:'⚔️'},
-    {id:'fight', label:'Available to Fight', icon:'🎯'},
-    {id:'complete', label:'Looted / Completed', icon:'✓'},
-    {id:'other', label:'Not Eligible / Other', icon:'🔒'}
+    {id:'combat', label:'⚔️ In Combat', open:true},
+    {id:'loot', label:'🎁 Loot Available', open:true},
+    {id:'join', label:'🎯 Available to Join', open:true},
+    {id:'done', label:'✓ Looted', open:false},
+    {id:'skip', label:'🔒 Did Not Join', open:false}
   ];
 
   const normalize = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const pillTexts = card =>
-    [...card.querySelectorAll('.pill')].map(p => normalize(p.textContent));
+  const pillTexts = card => [...card.querySelectorAll('.pill')].map(p => normalize(p.textContent));
 
   function classify(card) {
     const pills = pillTexts(card);
     const joined = pills.includes('joined');
-    const notJoined = pills.includes('not joined');
-    const dead = card.classList.contains('dead') || pills.includes('dead');
-    const unlooted = pills.includes('not looted');
-    const looted = pills.includes('looted');
-
-    if (dead && joined && unlooted) return 'loot';
-    if (dead && (looted || joined)) return 'complete';
-    if (!dead && joined) return 'active';
-    if (!dead && notJoined &&
-        !pills.some(p => /ineligible|locked|unavailable|cannot join/.test(p)))
-      return 'fight';
-    return 'other';
+    if (card.classList.contains('dead') || pills.includes('dead')) {
+      if (!joined) return 'skip';
+      return pills.includes('not looted') ? 'loot' : 'done';
+    }
+    if (joined) return 'combat';
+    return pills.includes('not joined') && !pills.some(p => /ineligible|locked|unavailable|cannot join/.test(p))
+      ? 'join' : 'skip';
   }
 
-  // Read only the native card's heading; never use status pills or tracker text.
-  // Keep a stable name per card so regrouping cannot be affected by injected panels.
+  // The name is a direct text node of the div holding the pill row (dungeon/floor-contract.md).
   function monsterName(card) {
-  // The native monster name is a direct text node inside
-  // the same div that contains the status-pill row.
-  const pills = [...card.querySelectorAll('.pill')];
+    for (const pill of card.querySelectorAll('.pill')) {
+      for (const node of [pill.parentElement, pill.parentElement?.parentElement]) {
+        if (!node) continue;
+        const text = [...node.childNodes].filter(n => n.nodeType === Node.TEXT_NODE)
+          .map(n => n.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        if (text && !/^(joined|not joined|dead|looted|not looted)$/i.test(text)) return text;
+      }
+    }
+    return 'Unknown Monster';
+  }
 
-  for (const pill of pills) {
-    const container = pill.parentElement;
-
-    if (!container) continue;
-
-    // Look for direct text nodes in the pill's parent.
-    // Some pills are inside a nested row, so also
-    // inspect the row's parent.
-    const candidates = [
-      container,
-      container.parentElement
-    ].filter(Boolean);
-
-    for (const element of candidates) {
-      const text = [...element.childNodes]
-        .filter(node => node.nodeType === Node.TEXT_NODE)
-        .map(node => node.textContent.trim())
-        .filter(Boolean)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-      if (text && !/^(joined|not joined|dead|looted|not looted)$/i.test(text)) {
-        return text;
+  // Marks the parts of the game's row so the card CSS can lay them out, and adds the short HP line.
+  const STANDARD_PILL = /^((not )?joined|dead|(not )?looted|no loot( \(not joined\))?)$/;
+  function dress(card, name) {
+    const link = card.querySelector('a[href*="battle.php"]');
+    let column = link;
+    while (column.parentElement !== card) column = column.parentElement;
+    if (column === link) return;
+    column.classList.add(`${KEY}-col`);
+    let actions = link;
+    while (actions.parentElement !== column) actions = actions.parentElement;
+    if (actions !== link) actions.classList.add(`${KEY}-act`);
+    let title = card.querySelector('.pill');
+    while (title && title.parentElement !== column) title = title.parentElement;
+    if (title) {
+      title.classList.add(`${KEY}-name`);
+      title.title = name;
+      title.classList.toggle(`${KEY}-odd`, pillTexts(card).some(p => !STANDARD_PILL.test(p)));
+    }
+    const hp = [...column.children].find(n => n !== actions && n !== title && /\/\s*[\d,]+\s*HP\b/i.test(n.textContent));
+    const current = hp?.textContent.match(/([\d,]+)\s*\/\s*[\d,]+\s*HP\b/i)?.[1];
+    if (hp && current) {
+      hp.classList.add(`${KEY}-native-hp`);
+      if (current !== '0') {
+        const line = document.createElement('div');
+        line.className = `${KEY}-hp`;
+        line.textContent = ` ${current} HP left `;   // spaces: other readers match "… / max HP" in the row's text
+        line.title = hp.textContent.trim();
+        hp.after(line);
       }
     }
   }
 
-  return 'Unknown Monster';
-}
+  const entries = cards.map((card, order) => ({card, order, id:encounterId(card), name:monsterName(card)}))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.order - b.order);
+  const typeCounts = new Map();
+  for (const e of entries) typeCounts.set(e.name, (typeCounts.get(e.name) || 0) + 1);
 
-  const names = new Map(cards.map(card => [card, monsterName(card)]));
-  // Targeted Loot sends encounter IDs, never DOM nodes. Only the fight group filters.
-  let lootTarget = '';
-  let lootMatches = new Set();
-  const encounterId = card => {
-    try { return new URL(card.querySelector('a[href*="battle.php"]').href).searchParams.get('dgmid'); }
-    catch { return null; }
-  };
-
-  // View preferences only. Scoped by origin, dungeon instance, and location.
-  // sessionStorage survives reloads in this tab, but not a new browser session.
-  const STORAGE_KEY = `${KEY}:view:v1:${params.get('instance_id')}:${params.get('location_id')}`;
-  const allowedGroups = new Set(groups.map(g => g.id));
-  function readPreferences() {
+  // View preferences: per floor in this tab (sessionStorage). Hide pictures is kept for every floor (localStorage).
+  const STORAGE_KEY = `${KEY}:view:v2:${instance}:${hall}`;
+  const PICTURES_KEY = `${KEY}:hide-pictures`;
+  let hideDead = false, hidePictures = false, search = '', filtersOpen = false;
+  let lootTarget = '', lootMatches = new Set();
+  let batch = null;
+  const types = new Set();
+  const open = Object.fromEntries(groups.map(g => [g.id, g.open]));
+  try {
+    hidePictures = localStorage.getItem(PICTURES_KEY) === '1';
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved) {
+      for (const g of groups) if (typeof saved.open?.[g.id] === 'boolean') open[g.id] = saved.open[g.id];
+      if (Array.isArray(saved.types)) for (const t of saved.types) if (typeCounts.has(t)) types.add(t);
+      hideDead = saved.hideDead === true;
+    }
+  } catch { /* storage blocked or damaged: defaults */ }
+  function save() {
     try {
-      const raw = sessionStorage.getItem(STORAGE_KEY);
-      if (!raw || raw.length > 12000) return null;
-      const value = JSON.parse(raw);
-      if (!value || value.version !== 1 || !['all', 'grouped'].includes(value.mode)) return null;
-      const statusOpen = {};
-      for (const id of allowedGroups)
-        if (typeof value.statusOpen?.[id] === 'boolean') statusOpen[id] = value.statusOpen[id];
-      const subgroupOpen = {};
-      if (value.subgroupOpen && typeof value.subgroupOpen === 'object') {
-        for (const [key, open] of Object.entries(value.subgroupOpen).slice(0, 250))
-          if (key.length <= 180 && typeof open === 'boolean') subgroupOpen[key] = open;
-      }
-      return {mode:value.mode, allOpen:value.allOpen !== false, statusOpen, subgroupOpen};
-    } catch { return null; }
-  }
-  let preferences = readPreferences();
-  const openSubgroups = new Map(Object.entries(preferences?.subgroupOpen || {}));
-  let restoring = true;
-  function subgroupKey(groupId, name) { return JSON.stringify([groupId, name]); }
-  function savePreferences() {
-    if (restoring) return;
-    const statusOpen = {};
-    for (const [id, view] of sections) statusOpen[id] = view.section.open;
-    const subgroupOpen = Object.fromEntries([...openSubgroups].slice(-250));
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
-        version:1, mode, allOpen:allSection.open, statusOpen, subgroupOpen
-      }));
-    } catch { /* Storage blocked/full: navigator remains usable without persistence. */ }
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({open, types:[...types], hideDead}));
+      localStorage.setItem(PICTURES_KEY, hidePictures ? '1' : '0');
+    } catch { /* the page works without saved preferences */ }
   }
 
+  const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
+  const R = `#${KEY}-root`;
   const style = document.createElement('style');
   style.id = `${KEY}-style`;
+  // The ids outrank the Mobile Interface's and Desktop Compact's own row styles, which stay for floors without cards.
   style.textContent = `
-    #${KEY}-root {
-      margin:10px 0 12px;
-      color:#e7e9f6;
-      font:12px/1.4 system-ui,sans-serif;
+    ${R} { margin:10px 0 12px; color:#e7e9f6; font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    ${R} * { box-sizing:border-box; }
+    ${R} [hidden], ${R} .${KEY}-items > .mon.${KEY}-off { display:none!important; }
+    ${R} .${KEY}-ctl { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+    ${R} button { font:inherit; margin:0; padding:7px 12px; border:1px solid #3a3c55; border-radius:10px; background:#2a2b3a; color:#fff; cursor:pointer; }
+    ${R} button:disabled { opacity:.5; cursor:default; }
+    ${R} button[aria-pressed="true"] { border-color:#ffd369; color:#ffd369; }
+    ${R} input, ${R} select { font:inherit; min-width:0; padding:7px 10px; border:1px solid #3a3c55; border-radius:10px; background:#121522; color:#fff; }
+    ${R} .${KEY}-search { flex:1 1 150px; }
+    ${R} .${KEY}-more { display:none; }
+    ${R} .${KEY}-types, ${R} .${KEY}-tools { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-width:0; }
+    ${R} .${KEY}-types button { font-size:13px; padding:5px 10px; border-radius:999px; }
+    ${R} button.${KEY}-these { flex:1 1 100%; background:#302819; border-color:#c59b48; color:#f2d591; font-weight:700; }
+
+    ${R} .${KEY}-section { margin-top:10px; border:1px solid #343d54; border-radius:10px; background:#151b29; overflow:hidden; }
+    ${R} .${KEY}-section > summary { list-style:none; display:flex; align-items:center; gap:8px; min-height:42px; padding:8px 12px; font-weight:700; background:#222a3c; cursor:pointer; }
+    ${R} .${KEY}-section > summary::-webkit-details-marker { display:none; }
+    ${R} .${KEY}-section > summary::before { content:'▸'; color:#b2bdd8; }
+    ${R} .${KEY}-section[open] > summary::before { content:'▾'; }
+    ${R} .${KEY}-count { margin-left:auto; color:#d5dcef; font-variant-numeric:tabular-nums; }
+    ${R} .${KEY}-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(146px,1fr)); gap:8px; padding:8px; }
+    ${R} .${KEY}-section.is-empty .${KEY}-items { display:none; }
+
+    ${R} .${KEY}-items > .mon { display:flex!important; flex-direction:column!important; flex-wrap:nowrap!important; align-items:stretch!important; gap:4px!important; margin:0!important; padding:6px!important; min-width:0; }
+    ${R} .${KEY}-items > .mon.dead { opacity:1; }
+    ${R} [data-group="done"] .mon.dead, ${R} [data-group="skip"] .mon.dead { opacity:.72; }
+    ${R} .${KEY}-items > .mon > img { width:100%!important; height:auto!important; max-width:none!important; aspect-ratio:3/2; align-self:auto!important; object-fit:cover; object-position:50% 22%; border-radius:8px; }
+    ${R}.${KEY}-nopics .${KEY}-items > .mon > img { display:none!important; }
+    ${R} .${KEY}-col { display:contents!important; }
+    ${R} .${KEY}-name { min-width:0; font-size:14px; line-height:1.25; }
+    ${R} .${KEY}-name .pill, ${R} .${KEY}-name > .row { display:none!important; }
+    ${R} .${KEY}-name.${KEY}-odd .pill { display:inline-block!important; }
+    ${R} .${KEY}-name.${KEY}-odd > .row { display:flex!important; margin:0 0 2px!important; }
+    ${R} .mon .bar { height:7px; margin:0!important; flex:none; }
+    ${R} .${KEY}-native-hp { display:none!important; }
+    ${R} .${KEY}-hp { font-size:12px; color:#b9bbd1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+    ${R} .mon .statrow { display:flex; flex-wrap:nowrap!important; gap:7px!important; margin:0!important; overflow:hidden; color:#b9bbd1; }
+    ${R} .mon .statpill { flex:none; padding:0!important; gap:3px!important; border:0; background:none; box-shadow:none; transform:none; font-size:12px!important; }
+    ${R} .mon .statpill .k { display:none; }
+    ${R} .mon .statpill .icon { font-size:11px; }
+    ${R} .mon .statpill .v { font-weight:400; }
+    ${R} .mon .${KEY}-act { order:2; display:flex!important; flex-wrap:wrap; gap:6px!important; margin:auto 0 0!important; padding-top:4px; }
+    ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { flex:1 1 0; display:block!important; min-width:0; min-height:0; margin:0!important; padding:8px 4px!important; font-size:13px; line-height:1.3; text-align:center; white-space:nowrap; }
+
+    @media ${PHONE} {
+      ${R} .${KEY}-ctl:not(.is-open) .${KEY}-f { display:none!important; }
+      ${R} .${KEY}-more { display:block; }
+      ${R} input, ${R} select { font-size:16px; }
+      ${R} .${KEY}-types button { padding:8px 12px; }
+      ${R} .${KEY}-items { gap:6px; padding:6px; }
+      ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { padding:11px 2px!important; }
     }
-    #${KEY}-root .${KEY}-toolbar {
-      display:flex;
-      flex-wrap:wrap;
-      align-items:center;
-      gap:7px;
-      padding:9px;
-      border:1px solid #3d4660;
-      border-radius:9px;
-      background:#1b2031;
-    }
-    #${KEY}-root .${KEY}-title {
-      font-weight:800;
-      margin-right:auto;
-    }
-    #${KEY}-root button {
-      font:inherit;
-      color:#e7e9f6;
-      background:#2c354c;
-      border:1px solid #4a5675;
-      border-radius:6px;
-      padding:5px 9px;
-      cursor:pointer;
-    }
-    #${KEY}-root button[aria-pressed="true"] {
-      background:#344c6c;
-      border-color:#759acb;
-    }
-    #${KEY}-root .${KEY}-section {
-      margin-top:8px;
-      border:1px solid #343d54;
-      border-radius:9px;
-      background:#151b29;
-      overflow:hidden;
-    }
-    #${KEY}-root .${KEY}-section > summary {
-      list-style:none;
-      display:flex;
-      align-items:center;
-      gap:8px;
-      cursor:pointer;
-      padding:9px 11px;
-      font-weight:700;
-      background:#222a3c;
-    }
-    #${KEY}-root .${KEY}-section > summary::-webkit-details-marker,
-    #${KEY}-root .${KEY}-subgroup > summary::-webkit-details-marker {
-      display:none;
-    }
-    #${KEY}-root .${KEY}-section > summary::before,
-    #${KEY}-root .${KEY}-subgroup > summary::before {
-      content:'▸';
-      color:#b2bdd8;
-    }
-    #${KEY}-root .${KEY}-section[open] > summary::before,
-    #${KEY}-root .${KEY}-subgroup[open] > summary::before {
-      content:'▾';
-    }
-    #${KEY}-root .${KEY}-count {
-      margin-left:auto;
-      color:#b6c2dd;
-      font-variant-numeric:tabular-nums;
-    }
-    #${KEY}-root .${KEY}-items {
-      padding:8px;
-    }
-    #${KEY}-root .${KEY}-items > .mon {
-      margin-bottom:8px!important;
-    }
-    #${KEY}-root .${KEY}-subgroup {
-      border:1px solid #343d54;
-      border-radius:7px;
-      margin-bottom:7px;
-      overflow:hidden;
-      background:#111726;
-    }
-    #${KEY}-root .${KEY}-subgroup > summary {
-      list-style:none;
-      display:flex;
-      align-items:center;
-      gap:8px;
-      cursor:pointer;
-      padding:8px 10px;
-      font-weight:650;
-      background:#1b2436;
-    }
-    #${KEY}-root .${KEY}-subgroup > .${KEY}-items {
-      padding:7px;
-    }
-    #${KEY}-root .${KEY}-empty {
-      padding:10px;
-      color:#8c98b3;
-      font-size:11px;
-    }
-    #${KEY}-root .${KEY}-hint {
-      color:#9daac6;
-      font-size:11px;
-      margin:7px 2px 0;
-    }
-    /* v0.2.4: phones get tighter sections and no help line. */
     @media (max-width:600px) {
-      #${KEY}-root .${KEY}-hint { display:none; }
-      #${KEY}-root .${KEY}-toolbar { padding:7px; gap:5px; }
-      #${KEY}-root .${KEY}-section { margin-top:6px; }
-      #${KEY}-root .${KEY}-section > summary { padding:8px 10px; }
-      #${KEY}-root .${KEY}-subgroup > summary { padding:7px 9px; }
-      #${KEY}-root .${KEY}-items { padding:5px; }
-      #${KEY}-root .${KEY}-subgroup > .${KEY}-items { padding:5px; }
-      #${KEY}-root .${KEY}-items > .mon { margin-bottom:6px!important; }
+      ${R} .${KEY}-items { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
   `;
   document.head.append(style);
 
-  const root = document.createElement('div');
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    if (tag === 'button') node.type = 'button';
+    return node;
+  }
+
+  const root = el('div');
   root.id = `${KEY}-root`;
+  const ctl = el('div', `${KEY}-ctl`);
+  const searchBox = el('input', `${KEY}-search`);
+  searchBox.type = 'search';
+  searchBox.placeholder = 'Search monster';
+  searchBox.setAttribute('aria-label', 'Search monster');
+  const moreButton = el('button', `${KEY}-more`, 'Filters');
+  const deadButton = el('button', `${KEY}-f`, 'Hide dead');
+  deadButton.title = 'Hides Looted and Did Not Join. Monsters you can still loot stay.';
+  const picturesButton = el('button', `${KEY}-f`, 'Hide pictures');
+  const typeRow = el('div', `${KEY}-types ${KEY}-f`);
+  const tools = el('div', `${KEY}-tools ${KEY}-f`);
+  tools.id = `${KEY}-tools`;   // Targeted Loot puts its item list here
+  const resetButton = el('button', '', 'Reset view');
+  resetButton.title = 'Clears the filters and folds the groups as they were at first';
+  tools.append(resetButton);
+  const theseButton = el('button', `${KEY}-these`);
+  ctl.append(searchBox, moreButton, deadButton, picturesButton, typeRow, tools);
 
-  const toolbar = document.createElement('div');
-  toolbar.className = `${KEY}-toolbar`;
+  const typeButtons = new Map();
+  for (const [name, count] of typeCounts) {
+    const button = el('button', '', `${name} ${count}`);
+    button.addEventListener('click', () => {
+      if (!types.delete(name)) types.add(name);
+      changed();
+    });
+    typeButtons.set(name, button);
+    typeRow.append(button);
+  }
+  typeRow.hidden = typeCounts.size < 2;
+  searchBox.hidden = deadButton.hidden = cards.length < 2;
 
-  const title = document.createElement('strong');
-  title.className = `${KEY}-title`;
-  title.textContent = 'Monster Navigator v0.2.4';
-
-  const allButton = document.createElement('button');
-  allButton.type = 'button';
-  allButton.textContent = 'All Monsters';
-
-  const groupedButton = document.createElement('button');
-  groupedButton.type = 'button';
-  groupedButton.textContent = 'Grouped';
-  groupedButton.setAttribute('aria-pressed', 'true');
-
-  const refreshButton = document.createElement('button');
-  refreshButton.type = 'button';
-  refreshButton.textContent = 'Recount';
-
-  const resetButton = document.createElement('button');
-  resetButton.type = 'button';
-  resetButton.textContent = 'Reset View';
-  resetButton.title = 'Forget saved view for this dungeon location';
-  toolbar.append(title, allButton, groupedButton, refreshButton, resetButton);
-  root.append(toolbar);
-
-  const hint = document.createElement('div');
-  hint.className = `${KEY}-hint`;
-  hint.textContent =
-    'Read-only organization. Cards and their original buttons are preserved.';
-  root.append(hint);
+  // The Tracker's status line sits under the filters.
+  const trackerToolbar = document.getElementById('v-gddlt-toolbar');
+  parent.insertBefore(root, trackerToolbar?.parentElement === parent ? trackerToolbar : cards[0]);
+  if (trackerToolbar) {
+    trackerToolbar.classList.add(`${KEY}-f`);
+    ctl.append(trackerToolbar);
+  }
+  ctl.append(theseButton);
+  root.append(ctl);
 
   const sections = new Map();
-
   for (const group of groups) {
-    const section = document.createElement('details');
-    section.className = `${KEY}-section`;
-    section.open = preferences?.statusOpen[group.id] ?? (group.id === 'loot');
-
-    const summary = document.createElement('summary');
-    const name = document.createElement('span');
-    name.textContent = `${group.icon} ${group.label}`;
-
-    const count = document.createElement('span');
-    count.className = `${KEY}-count`;
-    summary.append(name, count);
-
-    const items = document.createElement('div');
-    items.className = `${KEY}-items`;
+    const section = el('details', `${KEY}-section`);
+    section.dataset.group = group.id;
+    section.open = open[group.id];
+    const summary = el('summary');
+    const count = el('span', `${KEY}-count`);
+    summary.append(el('span', '', group.label), count);
+    const items = el('div', `${KEY}-items`);
     section.append(summary, items);
-    root.append(section);
-
-    sections.set(group.id, {section, items, count, subgroups:new Map()});
-    section.addEventListener('toggle', savePreferences);
-  }
-
-  // Hidden parking area retains nonmatching native cards without deleting or cloning them.
-  const parked = document.createElement('div');
-  parked.hidden = true;
-  parked.style.display = 'none';
-  root.append(parked);
-
-  const allSection = document.createElement('details');
-  allSection.className = `${KEY}-section`;
-  allSection.open = preferences?.allOpen ?? true;
-  allSection.addEventListener('toggle', savePreferences);
-
-  const allSummary = document.createElement('summary');
-  allSummary.textContent = 'All Monsters';
-
-  const allItems = document.createElement('div');
-  allItems.className = `${KEY}-items`;
-
-  allSection.append(allSummary, allItems);
-  root.append(allSection);
-
-  // Keep the suite toolbar outside all collapsible sections.
-  const trackerToolbar = document.getElementById('v-gddlt-toolbar');
-
-  if (trackerToolbar && trackerToolbar.parentElement === parent)
-    trackerToolbar.insertAdjacentElement('afterend', root);
-  else
-    parent.insertBefore(root, cards[0]);
-  let mode = preferences?.mode || 'grouped';
-
-  function makeSubgroup(view, groupId, name) {
-    const section = document.createElement('details');
-    section.className = `${KEY}-subgroup`;
-    // Reapply the saved state even if this subgroup was removed during a recount.
-    const key = subgroupKey(groupId, name);
-    section.open = openSubgroups.get(key) === true;
     section.addEventListener('toggle', () => {
-      if (restoring) return;
-      openSubgroups.set(key, section.open);
-      savePreferences();
+      if (open[group.id] === section.open) return;
+      open[group.id] = section.open;
+      save();
     });
-
-    const summary = document.createElement('summary');
-    const label = document.createElement('span');
-    label.textContent = name;
-    const count = document.createElement('span');
-    count.className = `${KEY}-count`;
-    summary.append(label, count);
-
-    const items = document.createElement('div');
-    items.className = `${KEY}-items`;
-    section.append(summary, items);
-    view.items.append(section);
-    const subgroup = {section, items, count};
-    view.subgroups.set(name, subgroup);
-    return subgroup;
+    root.append(section);
+    sections.set(group.id, {section, items, count});
   }
 
+  function matches(entry, group) {
+    if (types.size && !types.has(entry.name)) return false;
+    if (search && !entry.name.toLowerCase().includes(search)) return false;
+    if (hideDead && (group === 'done' || group === 'skip')) return false;
+    return group !== 'join' || !lootTarget || lootMatches.has(entry.id);
+  }
+
+  // Encounters "Loot these N" would claim: lootable, on screen, and not already tried on this page.
+  let lootIds = [];
   function redraw() {
-    const totals = Object.fromEntries(groups.map(g => [g.id, 0]));
-    const usedNames = new Map(groups.map(g => [g.id, new Set()]));
-
-    for (const card of cards) {
-      const group = classify(card);
-      const visible = group !== 'fight' || !lootTarget || lootMatches.has(encounterId(card));
-      if (visible || mode === 'all') totals[group]++;
-      if (mode === 'grouped' && !visible) {
-        parked.append(card);
-        continue;
-      }
-
-      if (mode === 'all') {
-        allItems.append(card);
-      } else {
-        const view = sections.get(group);
-        const name = names.get(card);
-        let subgroup = view.subgroups.get(name);
-        if (!subgroup) subgroup = makeSubgroup(view, group, name);
-        subgroup.items.append(card);
-        usedNames.get(group).add(name);
+    const seen = Object.fromEntries(groups.map(g => [g.id, {total:0, shown:0}]));
+    const lootable = [];
+    lootIds = [];
+    for (const entry of entries) {
+      const group = classify(entry.card);
+      const visible = matches(entry, group);
+      const tally = seen[group];
+      const {items} = sections.get(group);
+      // Move a card only when it isn't in its place yet, so pictures and scrolling stay put.
+      if (items.children[tally.total] !== entry.card) items.insertBefore(entry.card, items.children[tally.total] || null);
+      entry.card.classList.toggle(`${KEY}-off`, !visible);
+      tally.total++;
+      if (visible) tally.shown++;
+      if (group === 'loot' && !entry.card.classList.contains('v-gddl-tried')) {
+        lootable.push(entry.id);
+        if (visible) lootIds.push(entry.id);
       }
     }
-
-    for (const group of groups) {
-      const view = sections.get(group.id);
-      view.count.textContent = totals[group.id];
-      view.section.hidden = mode === 'all';
-
-      if (mode === 'grouped') {
-        // Retain each existing subgroup node and its expanded/collapsed state.
-        // Remove only groups that no longer contain any cards.
-        for (const [name, subgroup] of view.subgroups) {
-          if (!usedNames.get(group.id).has(name)) {
-            subgroup.section.remove();
-            view.subgroups.delete(name);
-          } else {
-            subgroup.count.textContent = subgroup.items.children.length;
-          }
-        }
-      }
-
-      // Empty groups retain their saved expansion preference.
-    }
-
-    allSection.hidden = mode !== 'all';
-    allButton.setAttribute('aria-pressed', String(mode === 'all'));
-    groupedButton.setAttribute('aria-pressed', String(mode === 'grouped'));
-
-    title.textContent =
-      `Monster Navigator v0.2.4 · ${cards.length} monsters`;
-  }
-
-  allButton.addEventListener('click', () => {
-    mode = 'all';
-    redraw();
-    savePreferences();
-  });
-
-  groupedButton.addEventListener('click', () => {
-    mode = 'grouped';
-    redraw();
-    savePreferences();
-  });
-
-  refreshButton.addEventListener('click', redraw);
-  document.addEventListener('v-gdtl-filter', event => {
-    const detail = event.detail;
-    if (!detail || detail.instance !== params.get('instance_id') ||
-        detail.hall !== params.get('location_id') ||
-        !Array.isArray(detail.matches)) return;
-    lootTarget = typeof detail.selected === 'string' ? detail.selected : '';
-    lootMatches = new Set(detail.matches.filter(x => /^\d+$/.test(String(x))).map(String));
-    redraw();
-  });
-  resetButton.addEventListener('click', () => {
-    try { sessionStorage.removeItem(STORAGE_KEY); } catch {}
-    openSubgroups.clear();
-    restoring = true;
-    mode = 'grouped';
     for (const [id, view] of sections) {
-      view.section.open = id === 'loot';
-      for (const subgroup of view.subgroups.values()) subgroup.section.open = false;
+      const {total, shown} = seen[id];
+      view.count.textContent = shown === total ? String(total) : `${shown} of ${total}`;
+      view.section.classList.toggle('is-empty', !shown);
     }
-    allSection.open = true;
+    deadButton.setAttribute('aria-pressed', String(hideDead));
+    picturesButton.setAttribute('aria-pressed', String(hidePictures));
+    root.classList.toggle(`${KEY}-nopics`, hidePictures);
+    for (const [name, button] of typeButtons) button.setAttribute('aria-pressed', String(types.has(name)));
+    const active = types.size + (hideDead ? 1 : 0) + (lootTarget ? 1 : 0);
+    moreButton.textContent = active ? `Filters (${active})` : 'Filters';
+    moreButton.setAttribute('aria-expanded', String(filtersOpen));
+    ctl.classList.toggle('is-open', filtersOpen);
+    // All lootable monsters on screen: the game's own Loot All does that, so no second button.
+    theseButton.hidden = !batch && (!lootIds.length || lootIds.length === lootable.length);
+    theseButton.disabled = !!batch?.stopping;
+    theseButton.textContent = !batch ? `🎁 Loot these ${lootIds.length}`
+      : batch.stopping ? 'Stopping…' : `Looting ${batch.current} of ${batch.total} · tap to stop`;
+  }
+  function changed() { save(); redraw(); }
+
+  searchBox.addEventListener('input', () => { search = normalize(searchBox.value); redraw(); });
+  moreButton.addEventListener('click', () => { filtersOpen = !filtersOpen; redraw(); });
+  deadButton.addEventListener('click', () => { hideDead = !hideDead; changed(); });
+  picturesButton.addEventListener('click', () => { hidePictures = !hidePictures; changed(); });
+  resetButton.addEventListener('click', () => {
+    types.clear();
+    hideDead = hidePictures = false;
+    search = searchBox.value = '';
+    for (const g of groups) { open[g.id] = g.open; sections.get(g.id).section.open = g.open; }
+    document.dispatchEvent(new CustomEvent('v-gdtl-clear'));
+    changed();
+  });
+  theseButton.addEventListener('click', () => {
+    if (batch) {
+      batch.stopping = true;
+      document.dispatchEvent(new CustomEvent('v-gddl-stop'));
+      redraw();
+    } else {
+      document.dispatchEvent(new CustomEvent('v-gddl-batch', {detail:{instance, ids:[...lootIds]}}));
+    }
+  });
+  // From Direct Loot: a row changed state, or a "Loot these N" run moved on (running:false = over).
+  document.addEventListener('v-gddl-state', event => {
+    const d = event.detail;
+    if (!d || d.instance !== instance) return;
+    if (d.running === true) batch = {current:d.current, total:d.total, stopping:batch?.stopping === true};
+    else if (d.running === false) batch = null;
     redraw();
-    restoring = false;
-    savePreferences();
+  });
+  document.addEventListener('v-gdtl-filter', event => {
+    const d = event.detail;
+    if (!d || d.instance !== instance || d.hall !== hall || !Array.isArray(d.matches)) return;
+    lootTarget = typeof d.selected === 'string' ? d.selected : '';
+    lootMatches = new Set(d.matches.map(String));
+    redraw();
   });
 
+  for (const entry of entries) dress(entry.card, entry.name);
   redraw();
-  document.dispatchEvent(new CustomEvent('v-gdmn-ready', {
-    detail:{instance:params.get('instance_id'), hall:params.get('location_id')}
-  }));
-  // toggle events are asynchronous; wait one task before allowing writes,
-  // so initial construction cannot overwrite the restored preferences.
-  setTimeout(() => { restoring = false; }, 0);
-
-  console.info(
-    `[${KEY}] Organized ${cards.length} original monster cards into nested name groups without cloning.`
-  );
+  document.dispatchEvent(new CustomEvent('v-gdmn-ready', {detail:{instance, hall}}));
 })();
 
-// MODULE 4: Targeted Loot v0.1.3 (same logic; compact in-card annotation)
+// MODULE 4: Targeted Loot v0.2.0 (0.5.0: one item list in the Navigator's controls; same logic and saved catalog)
 (() => {
   'use strict';
   const PREFIX = 'v-gdtl';
@@ -1594,17 +1276,14 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    #${PREFIX}-root{margin:10px 0;padding:10px;border:1px solid #34415e;border-radius:9px;background:#171d2d;color:#e9edff;font:12px system-ui,sans-serif}
-    #${PREFIX}-root .tl-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px}
-    #${PREFIX}-root select{flex:1;min-width:130px}
-    #${PREFIX}-root select,#${PREFIX}-root button{background:#283750;color:#eaf0ff;border:1px solid #4b6288;border-radius:5px;padding:6px;font:inherit}
-    #${PREFIX}-root button{cursor:pointer}#${PREFIX}-root button:disabled{opacity:.45}
-    #${PREFIX}-root .tl-note{color:#a7b3ce;font-size:11px;margin:5px 0}
-    /* v0.1.3: the annotation lives in the card's content column, one compact row per item. */
-    .${PREFIX}-annotation{box-sizing:border-box;width:100%;max-width:420px;margin:6px 0 2px;padding:4px 6px;border:1px solid #3a4964;border-radius:6px;background:#111c2b;color:#e9edff;font:11px/1.3 system-ui,sans-serif;text-align:left}
-    .${PREFIX}-annotation.tl-loose{flex:1 1 100%;max-width:none}
-    .${PREFIX}-annotation .tl-item{display:flex;align-items:center;gap:6px;margin:2px 0;min-width:0}
-    .${PREFIX}-annotation img{width:24px;height:24px;flex:0 0 24px;object-fit:contain}
+    #${PREFIX}-root{flex:1 1 240px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font:13px system-ui,-apple-system,"Segoe UI",sans-serif}
+    #${PREFIX}-root select{flex:1 1 150px;min-width:0}
+    #${PREFIX}-root .tl-note{flex:1 1 100%;color:#a7b3ce;font-size:12px}
+    #${PREFIX}-root .tl-note:empty{display:none}
+    .${PREFIX}-annotation{min-width:0;font:12px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif}
+    .${PREFIX}-annotation.tl-loose{flex:1 1 100%}
+    .${PREFIX}-annotation .tl-item{display:flex;align-items:center;gap:5px;min-width:0}
+    .${PREFIX}-annotation img{width:24px!important;height:24px!important;flex:0 0 24px;border-radius:5px!important;object-fit:contain}
     .${PREFIX}-annotation .tl-text{min-width:0;flex:1 1 auto}
     .${PREFIX}-annotation .tl-text > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .${PREFIX}-annotation .tl-meta{color:#a9b6d3}
@@ -1612,43 +1291,16 @@
     .${PREFIX}-annotation .tl-bad{color:#ff8e93}
     .${PREFIX}-annotation .tl-warn{color:#ffd27a}
     .${PREFIX}-annotation .tl-assess{font-weight:700}
-    #${PREFIX}-root .tl-availability{display:inline-block;padding:4px 8px;border-radius:6px;font-weight:750;border:1px solid #54617b;margin:2px 0}
-    #${PREFIX}-root .tl-availability.tl-zero{color:#ff9da5;background:#3a1e2a;border-color:#8c4351}
-    #${PREFIX}-root .tl-availability.tl-found{color:#8de8aa;background:#19362c;border-color:#377957}
-    #${PREFIX}-root .tl-availability.tl-all{color:#b6c6e7;background:#253147;border-color:#435676}
-    #v-gdmn-root .v-gdmn-count.tl-zero{color:#ff9da5;font-weight:800}
-    #v-gdmn-root .v-gdmn-count.tl-found{color:#8de8aa;font-weight:800}
-    @media (max-width:600px){
-      #${PREFIX}-root{padding:8px}
-      #${PREFIX}-root .tl-line{margin-bottom:5px}
-      #${PREFIX}-root .tl-hint{display:none}
-      #${PREFIX}-root .tl-note{margin:3px 0}
-    }
   `;
   document.head.appendChild(css);
-  const root = document.createElement('section'); root.id = PREFIX + '-root';
-  const header = document.createElement('div'); header.className = 'tl-line';
-  const heading = document.createElement('strong'); heading.textContent = '🎯 Targeted Loot v0.1.3';
-  const refresh = document.createElement('button'); refresh.textContent = 'Refresh Catalog';
-  const stop = document.createElement('button'); stop.textContent = 'Stop'; stop.disabled = true;
-  header.append(heading, refresh, stop);
-  const controls = document.createElement('div'); controls.className = 'tl-line';
-  const label = document.createElement('label'); label.textContent = 'Target item';
-  const select = document.createElement('select'); select.setAttribute('aria-label','Target loot item');
-  const clear = document.createElement('button'); clear.textContent = 'Clear';
-  controls.append(label,select,clear);
+  const root = document.createElement('div'); root.id = PREFIX + '-root';
+  const label = document.createElement('label'); label.textContent = '🎯 Target item'; label.htmlFor = PREFIX + '-select';
+  const select = document.createElement('select'); select.id = PREFIX + '-select';
   const status = document.createElement('div'); status.className = 'tl-note'; status.setAttribute('role','status');
-  const hint = document.createElement('div'); hint.className = 'tl-note tl-hint';
-  hint.textContent = 'Filters Available to Fight only · Cached loot tables · HP from this page';
-  const availability = document.createElement('div'); availability.className = 'tl-availability tl-all';
-  root.append(header,controls,status,availability,hint);
-  const nav = document.getElementById('v-gdmn-root');
-  if (nav?.parentElement) nav.before(root);
-  else {
-    const first = document.querySelector('.mon');
-    if (!first?.parentElement) return;
-    first.parentElement.before(root);
-  }
+  root.append(label,select,status);
+  const tools = document.getElementById('v-gdmn-tools');
+  if (tools) tools.prepend(root);
+  else document.querySelector('.mon').before(root);
 
   function parseLoot(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -1685,10 +1337,8 @@
     scanning = false;
     for (const c of controllers) c.abort();
     controllers.clear();
-    stop.disabled = true;
-    refresh.disabled = false;
   }
-  stop.addEventListener('click', () => { cancel(); status.textContent = 'Discovery stopped. Cached results remain available.'; update(); });
+  document.addEventListener('v-gdtl-stop', () => { if (scanning) { cancel(); status.textContent = 'Loot tables: stopped'; update(); } });
 
   function allKnownItems() {
     const items = new Map();
@@ -1727,13 +1377,13 @@
 
   function assess(e, item) {
     if (e.hp.current == null || item.threshold == null)
-      return {cls:'', text:'⚪ Can’t assess (HP or requirement unknown)'};
+      return {cls:'', text:'⚪ HP or requirement unknown'};
     if (e.hp.current < item.threshold)
-      return {cls:'tl-bad', text:`🔴 Only ${short(e.hp.current)} HP left`};
+      return {cls:'tl-bad', text:`🔴 only ${short(e.hp.current)} HP left`};
     const pct = e.hp.current > 0 ? 100 * item.threshold / e.hp.current : 0;
     return pct > 50
-      ? {cls:'tl-warn', text:`🟡 Tight · needs ${pct.toFixed(1)}% of HP left`}
-      : {cls:'tl-good', text:`🟢 Needs ${pct.toFixed(1)}% of HP left`};
+      ? {cls:'tl-warn', text:`needs ${pct.toFixed(0)}% of HP`}
+      : {cls:'tl-good', text:`needs ${pct.toFixed(0)}% of HP`};
   }
 
   function renderAnnotation(e, items) {
@@ -1758,12 +1408,8 @@
       const info = document.createElement('div');
       info.className = 'tl-text';
       const summary = document.createElement('div');
-      const name = document.createElement('b');
-      name.textContent = item.name;
-      const meta = document.createElement('span');
-      meta.className = 'tl-meta';
-      meta.textContent = ` · ${item.threshold == null ? '?' : short(item.threshold)} DMG · ${item.chance}`;
-      summary.append(name, meta);
+      summary.className = 'tl-meta';
+      summary.textContent = `${item.threshold == null ? '?' : short(item.threshold)} DMG · ${item.chance}`;
       const result = assess(e, item);
       const assessment = document.createElement('div');
       assessment.className = `tl-assess ${result.cls}`.trim();
@@ -1782,12 +1428,11 @@
     const option = (value,text) => {
       const el = document.createElement('option'); el.value=value; el.textContent=text; select.append(el);
     };
-    option('',`All discovered loot (${items.length} items)`);
+    option('',`All loot (${items.length} items)`);
     for (const [id,info] of items) option(id,`${info.name} (${info.ids.size} encounters)`);
     if (selected && !items.some(([id]) => id === selected))
       option(selected,`Unavailable in this hall: ${selected}`);
     select.value = selected;
-    clear.disabled = !selected;
     const matching = [];
     for (const e of encounters) {
       const pills = [...e.card.querySelectorAll('.pill')].map(p=>fold(p.textContent));
@@ -1802,48 +1447,26 @@
     document.dispatchEvent(new CustomEvent('v-gdtl-filter', {
       detail:{instance,hall,selected,matches:matching}
     }));
-    const state = !selected ? 'tl-all' : matching.length ? 'tl-found' : 'tl-zero';
-    availability.className = 'tl-availability ' + state;
-    availability.textContent = !selected ? 'No filter · All available encounters' :
-      matching.length ? `✓ ${matching.length} available matches` : '✕ 0 available matches';
-
-    // Decorate the existing Navigator count without modifying its logic.
-    const navRoot = document.getElementById('v-gdmn-root');
-    if (navRoot) {
-      const fightSection = [...navRoot.querySelectorAll('details.v-gdmn-section')]
-        .find(section => section.querySelector(':scope > summary')?.textContent.includes('Available to Fight'));
-      const count = fightSection?.querySelector(':scope > summary .v-gdmn-count');
-      if (count) {
-        count.classList.remove('tl-zero','tl-found');
-        if (selected) count.classList.add(matching.length ? 'tl-found' : 'tl-zero');
-      }
-    }
-    hint.textContent = selected
-      ? `Available to Fight: ${matching.length} matches · Other groups unaffected · HP is a snapshot`
-      : 'No filter · Select an item to filter Available to Fight';
   }
   select.addEventListener('change', () => {
     selected = select.value;
     try { localStorage.setItem(CHOICE_KEY,selected); } catch {}
     update();
   });
-  clear.addEventListener('click', () => {
+  document.addEventListener('v-gdtl-clear', () => {
+    if (!selected) return;
     selected = '';
     try { localStorage.setItem(CHOICE_KEY,''); } catch {}
     update();
   });
-  document.addEventListener('v-gdmn-ready',update);
-
 
   async function discover(force = false) {
     if (scanning) return;
     const missing = [...groups].filter(([key]) => force || !catalog[key]);
-    if (!missing.length) { status.textContent = `Catalog ready · ${groups.size} monster types · ${encounters.length} current encounters · no requests needed`; update(); return; }
+    if (!missing.length) { update(); return; }
     if (groups.size > MAX_TYPES) { status.textContent = `Safety limit: ${groups.size} monster types; maximum ${MAX_TYPES}.`; return; }
     scanning = true;
     const token = ++generation;
-    refresh.disabled = true;
-    stop.disabled = false;
     let index = 0, done = 0, errors = 0;
     const worker = async () => {
       while (token === generation && index < missing.length) {
@@ -1871,18 +1494,18 @@
         } finally { clearTimeout(timeout); controllers.delete(controller); }
         if (token !== generation) return;
         done++;
-        status.textContent = `Discovering ${done}/${missing.length} monster types · ${errors} errors`;
+        status.textContent = `Reading loot tables: ${done} of ${missing.length} monster types`;
         update();
       }
     };
     try {
       await Promise.all(Array.from({length:Math.min(MAX_CONCURRENT,missing.length)}, () => worker()));
-      if (token === generation) status.textContent = `Catalog ${errors ? 'partially ' : ''}ready · ${groups.size - errors}/${groups.size} types · ${errors} errors · ${encounters.length} encounters`;
+      if (token === generation) status.textContent = errors ? `Loot tables: ${errors} of ${missing.length} couldn’t be read. Refresh tries again.` : '';
     } finally {
-      if (token === generation) { scanning = false; refresh.disabled = false; stop.disabled = true; update(); }
+      if (token === generation) { scanning = false; update(); }
     }
   }
-  refresh.addEventListener('click', () => discover(true));
+  document.addEventListener('v-gdtl-refresh', () => discover(true));
   update();
   discover(false);
 })();
@@ -1897,7 +1520,7 @@
   const CHECKS_MS = [500, 1500, 3000, 6000, 12000];
   let dismissed = false;
 
-  const toolbar = () => document.getElementById('v-gddlt-toolbar') || document.getElementById('v-gdmn-root');
+  const toolbar = () => document.getElementById('v-gdmn-root') || document.getElementById('v-gddlt-toolbar')   /* the line folds away on phones */;
   const hidden = node => !!node && node.isConnected && node.getClientRects().length === 0;
 
   function outermostHidden(node) {
