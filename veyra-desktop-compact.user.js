@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Veyra - Desktop Compact
 // @namespace    veyra-local-tools
-// @version      0.2.4
+// @version      0.2.5
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @author       Onponmon
-// @description  Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, expeditions and the other lists as short rows with small pictures; smaller tiles on the home page. Winter event: a "Skip animation" button while the carousel spins. ☰ menu: links to Guild Dungeons, Olympus, Black Merchant, Legendary Forge, Weekly Leaderboard and Shadow Army. Merchant: a Max button for the quantity. Only the look changes; nothing is sent to the game. Does nothing on phones.
+// @description  Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, expeditions and the other lists as short rows with small pictures; smaller tiles on the home page. ☰ menu: links to Guild Dungeons, Olympus, Black Merchant, Legendary Forge, Weekly Leaderboard and Shadow Army. Merchant: a Max button for the quantity. Only the look changes; nothing is sent to the game. Does nothing on phones.
 // @match        https://demonicscans.org/*
 // @match        https://www.demonicscans.org/*
 // @match        https://veyragame.com/*
@@ -15,6 +15,7 @@
 // @noframes
 // ==/UserScript==
 /*
+ * 0.2.5 (2026-12-29, owner request) "Skip animation" removed; the winter event page has its own skip toggle now.
  * 0.2.4 (2026-12-29, owner request) ☰ menu, every page: links to Olympus, Shadow Army, Guild Dungeons, Black Merchant, Legendary
  *   Forge and Weekly Leaderboard. Merchant: "Max" fills the game's quantity box; Buy and its confirmation are the game's.
  *   Max also in Damon's shop (Olympus, weekly limits) and the Merchant Quarter (Dragon Realm, Dragon Silver); those two buy
@@ -40,7 +41,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.2.4';
+    const VERSION = '0.2.5';
     const P = 'vdc';
     const DESKTOP = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
 
@@ -808,8 +809,6 @@ body.${P}-evt dialog#popup:has(> #subject) .results{grid-template-columns:minmax
 body.${P}-evt dialog#popup:has(> #subject) .results:has(> :nth-child(2)){grid-template-columns:repeat(3,minmax(0,1fr))!important;}
 body.${P}-evt dialog#popup:has(> #subject) .results > div{display:grid!important;grid-template-columns:auto minmax(0,1fr);justify-items:start!important;align-items:center;gap:0 8px!important;padding:5px 8px!important;text-align:left!important;font-size:13px!important;line-height:1.25;}
 body.${P}-evt dialog#popup:has(> #subject) .results .icon{width:32px!important;height:32px!important;}
-#${P}-skip{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;min-height:44px;padding:10px 22px;border:1px solid #ffdc93;border-radius:22px;background:#132b45;color:#ffdb91;font:bold 14px/1.2 "Trebuchet MS",Verdana,sans-serif;box-shadow:0 4px 18px #000a;}
-#${P}-skip[disabled]{opacity:.6;}
 body.${P}-evt dialog#popup:has(> #subject) > h2{font-size:19px!important;margin:2px 36px 6px 0!important;}
 body.${P}-evt dialog#popup:has(> #subject) h3{font-size:15px!important;margin:8px 0 2px!important;}
 body.${P}-evt dialog#popup:has(> #subject) p{font-size:14px!important;line-height:1.45!important;margin:2px 0 6px!important;}
@@ -965,60 +964,6 @@ body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .muted:has(> a.btn){marg
                 else if (!d.children[1] && /^copies\s*:/i.test(clean(d.textContent))) d.classList.add(`${P}-pet-copies`);
             }
         }
-    }
-
-    // Winter event carousel: "Skip animation". The game asks its server first and only then spins the wheel to the
-    // prizes it got back, with waits made by its own `new Promise(r => setTimeout(r, n))`. While a spin runs, #content is
-    // aria-busy and .prize.active moves; only then the button shows. A tap makes those waits end at once until #content is
-    // no longer busy, then setTimeout is the page's own again. No request, nothing chosen or changed.
-    // The page function runs from a <script> element, so it also works where a manager isolates scripts from the page.
-    const spin = { obs: null, btn: null };
-    function spinSkipInPage() {
-        const box = document.getElementById('content'), own = window.setTimeout;
-        if (!box || box.getAttribute('aria-busy') !== 'true') return;
-        // The game's waits pass a promise's own resolve function (native code); every other timer keeps its time.
-        const quick = function (fn, ms, ...rest) {
-            if (typeof fn === 'function' && ms <= 1000 && !rest.length && /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(fn))) {
-                queueMicrotask(fn);
-                return 0;
-            }
-            return own.call(window, fn, ms, ...rest);
-        };
-        window.setTimeout = quick;
-        const seen = new MutationObserver(() => {
-            if (box.getAttribute('aria-busy') === 'true') return;
-            seen.disconnect();
-            if (window.setTimeout === quick) window.setTimeout = own;
-        });
-        seen.observe(box, { attributes: true, attributeFilter: ['aria-busy'] });
-    }
-
-    function enableSpinSkip() {
-        const box = $('#content');
-        if (spin.obs || !box || !$('#popup')) return;
-        spin.obs = new MutationObserver(list => {
-            if (box.getAttribute('aria-busy') !== 'true') { spin.btn?.remove(); spin.btn = null; return; }
-            if (spin.btn || !list.some(m => m.target.matches('.prize.active'))) return;
-            const btn = spin.btn = el('button', '', 'Skip animation');
-            btn.id = `${P}-skip`;
-            btn.type = 'button';
-            btn.addEventListener('click', e => {
-                e.stopPropagation();
-                btn.disabled = true;
-                const s = el('script', '', `(${spinSkipInPage})()`);
-                document.head.appendChild(s);
-                s.remove();
-            });
-            document.body.appendChild(btn);
-        });
-        spin.obs.observe(box, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-busy'] });
-    }
-
-    function disableSpinSkip() {
-        spin.obs?.disconnect();
-        spin.obs = null;
-        spin.btn?.remove();
-        spin.btn = null;
     }
 
     function markGuildDungeons() {
@@ -1774,7 +1719,6 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         if (PAGE === 'adventurers_guild') $$('.quest-row, .adv-shop-row').forEach(n => n.classList.add(`${P}-card`));
         if (PAGE === 'guild_dungeon') markGuildDungeons();
         if (PAGE === 'guild_dash') markOpenDungeons();
-        if (PAGE === 'event_page') enableSpinSkip();
         if (PAGE === 'merchant') addMaxButtons();
         if (PAGE === 'olympus') enableDamonMax();
         enableXp();
@@ -1783,7 +1727,6 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
     function unmark() {
         marked = false;
         disableDamonMax();
-        disableSpinSkip();
         disableXp();
         $$(`.${P}-iname, .${P}-max`).forEach(n => n.remove());
         for (const a of ['min', 'type']) $$(`[data-vdc-${a}]`).forEach(n => n.removeAttribute(`data-vdc-${a}`));
