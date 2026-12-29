@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Veyra - Desktop Compact
 // @namespace    veyra-local-tools
-// @version      0.2.3
+// @version      0.2.4
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @author       Onponmon
-// @description  Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, expeditions and the other lists as short rows with small pictures; smaller tiles on the home page. Winter event: a "Skip animation" button while the carousel spins. Only the look changes; nothing is sent to the game. Does nothing on phones.
+// @description  Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, expeditions and the other lists as short rows with small pictures; smaller tiles on the home page. Winter event: a "Skip animation" button while the carousel spins. ☰ menu: links to Guild Dungeons, Olympus, Black Merchant, Legendary Forge, Weekly Leaderboard and Shadow Army. Merchant: a Max button for the quantity. Only the look changes; nothing is sent to the game. Does nothing on phones.
 // @match        https://demonicscans.org/*
 // @match        https://www.demonicscans.org/*
 // @match        https://veyragame.com/*
@@ -15,6 +15,10 @@
 // @noframes
 // ==/UserScript==
 /*
+ * 0.2.4 (2026-12-29, owner request) ☰ menu, every page: links to Olympus, Shadow Army, Guild Dungeons, Black Merchant, Legendary
+ *   Forge and Weekly Leaderboard. Merchant: "Max" fills the game's quantity box; Buy and its confirmation are the game's.
+ *   Max also in Damon's shop (Olympus, weekly limits) and the Merchant Quarter (Dragon Realm, Dragon Silver); those two buy
+ *   without asking again.
  * 0.2.3 (2026-12-23, owner's screenshots) Pets: every card shows everything (info, Links, Promote, Ascend, sigils), four per
  *   row, no click to open; eggs, orbs and ascension items five or six per row. Power Crystals: slots three per row with four
  *   small crystal places, crystals four or more per row. Every other list that was two per row takes as many as fit.
@@ -29,14 +33,14 @@
  * 0.1.0 (2026-12-23) First version. Page styles taken from the Mobile Interface 0.4.25 (its landscape layout is already
  *   two per row) and adapted for a mouse and a wide window; wave, battle and dungeon floor rows written for the desktop.
  *
- * Layout only. Pages without a layout here are left as the game draws them. Undone when the window is narrower than
+ * Layout only. Pages without a layout here are left as the game draws them (only the ☰ menu links are added). Undone when the window is narrower than
  * 900px or the main pointer is a finger (phones and tablets: that is the Mobile Interface's side).
  */
 
 (() => {
     'use strict';
 
-    const VERSION = '0.2.2';
+    const VERSION = '0.2.4';
     const P = 'vdc';
     const DESKTOP = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
 
@@ -49,6 +53,33 @@
         if (text != null) node.textContent = text;
         return node;
     };
+
+    // Side menu links (owner, 12/29): pages the game's ☰ menu leaves out, each after a related entry: [after, page, icon, label].
+    // Plain links in the game's own style. A page the menu already has is skipped. data-veyra-link is the mark Dagorath-UI puts
+    // on its own menu links: it clears those before adding its set, so the two never show the same page twice.
+    const MENU_LINKS = [['gates', 'olympus', '🏛️', 'Olympus'], ['pets', 'shadow_army', '💀', 'Shadow Army'],
+        ['guild_dash', 'guild_dungeon', '🗝️', 'Guild Dungeons'], ['merchant', 'black_merchant', '🕯️', 'Black Merchant'],
+        ['blacksmith', 'legendary_forge', '🔨', 'Legendary Forge'], ['achievements', 'weekly', '🏅', 'Weekly Leaderboard']];
+    function addMenuLinks() {
+        const nav = $('#sideDrawer .side-nav') || $('.side-drawer .side-nav');
+        if (!nav) return;
+        const find = page => $$('a[href]', nav).find(a => a.pathname.toLowerCase() === `/${page}.php`);
+        for (const [after, page, icon, label] of MENU_LINKS) {
+            if (find(page)) continue;
+            const a = el('a', `side-nav-item ${P}-nav`);
+            a.href = `/${page}.php`;
+            a.dataset.veyraLink = 'true';
+            if (a.pathname === location.pathname) a.classList.add('active');
+            a.append(el('span', 'side-icon', icon), el('span', 'side-label', label));
+            const near = find(after);
+            if (near) near.after(a); else nav.append(a);
+        }
+    }
+    function removeMenuLinks() { $$(`.${P}-nav`).forEach(n => n.remove()); }
+    function syncMenuLinks() { if (DESKTOP.matches) addMenuLinks(); else removeMenuLinks(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(syncMenuLinks, 0));
+    else syncMenuLinks();
+    DESKTOP.addEventListener('change', syncMenuLinks);
 
     // Page name -> layout classes on <body>. A page that isn't listed is not touched.
     const PAGE = (location.pathname.match(/\/(\w+)\.php$/i) || [])[1]?.toLowerCase() || '';
@@ -167,6 +198,7 @@ body.${P}-oly .damon-item-card{grid-template-columns:48px minmax(0,1fr)!importan
 body.${P}-oly .damon-item-img{width:48px!important;height:48px!important;border-radius:10px!important;}
 body.${P}-oly .damon-item-meta{font-size:13px!important;margin-top:2px!important;}
 body.${P}-oly .damon-buy-row{margin-top:6px!important;}
+body.${P}-oly .${P}-max{min-height:38px;margin:0;padding:0 12px;border:1px solid #4a4d78;border-radius:12px;background:#2d3050;color:#FFD369;font-family:inherit;font-weight:700;font-size:13px;line-height:1;cursor:pointer;}
 body.${P}-oly .stable-hidden-section{margin-top:8px!important;padding:8px 10px!important;border-radius:12px!important;font-size:14px;}
 body.${P}-oly .brontes-forge-board{gap:6px!important;margin:8px 0!important;}
 body.${P}-oly .brontes-slot{min-height:84px!important;padding:8px 10px!important;border-radius:12px!important;}
@@ -366,6 +398,10 @@ body.${P}-shop .card .qty-wrap{padding:0!important;gap:0!important;width:auto!im
 body.${P}-shop .card .qty-btn{width:32px!important;height:34px!important;}
 body.${P}-shop .card .qty-input{width:34px!important;min-width:0!important;padding:0!important;}
 body.${P}-shop .card .buy-btn{width:auto!important;min-height:36px;margin:0!important;padding:4px 14px!important;}
+body.${P}-shop .${P}-max{height:34px;margin:0;padding:0 9px;border:0;border-left:1px solid #2b2d44;border-radius:0 9px 9px 0;background:#2d3050;color:#FFD369;font-family:inherit;font-weight:700;font-size:13px;line-height:1;cursor:pointer;}
+body.${P}-shop .actions:has(.buy-btn:disabled) .${P}-max{display:none;}
+/* Three cards per row: amount, Max and Buy under the price instead of squeezing it. */
+body.${P}-shop .card .actions:has(.${P}-max):not(:has(.buy-btn:disabled)){grid-column:1/-1;justify-content:flex-end;}
 body.${P}-shop .gems-shop{width:100%;padding:0!important;}
 body.${P}-shop .gems-shop .shop-icon{display:none!important;}
 body.${P}-shop .gems-shop .shop-header{margin:0 0 8px!important;}
@@ -1434,6 +1470,10 @@ ${S} .sc-card.sc-card-shop > p{grid-row:3!important;}
 ${S} .sc-card.sc-card-shop > .sc-form{grid-column:3!important;grid-row:1/span 3!important;display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:6px!important;margin:0!important;}
 ${S} .sc-card-shop .sc-form label{display:none!important;}
 ${S} .sc-card-shop .sc-form input{width:48px!important;min-width:0!important;height:34px!important;min-height:0!important;padding:2px 6px!important;box-sizing:border-box!important;}
+${S} .sc-card-shop .sc-form .${P}-max{height:34px;margin:0;padding:0 9px;border:1px solid #4a4d78;border-radius:4px;background:#2d3050;color:#FFD369;font-family:inherit;font-weight:700;font-size:12px;line-height:1;cursor:pointer;}
+/* Amount, Max and Purchase under the price instead of squeezing the name. */
+${S} .sc-card.sc-card-shop:has(.${P}-max) > .sc-form{grid-column:1/-1!important;grid-row:4!important;justify-content:flex-end!important;margin-top:4px!important;}
+${S} .sc-card.sc-card-shop:has(.${P}-max) > :is(.sc-label,h3,p){grid-column:2/-1!important;}
 /* Needed items and rewards: two per row. */
 ${S} .sc-reward-items{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px 10px!important;margin:4px 0 0!important;}
 ${S} .sc-reward-item{gap:6px!important;padding:0!important;min-height:0!important;font-size:12px!important;}
@@ -1645,12 +1685,13 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
             xp.hostStyle.textContent = xpHostCss();
             (document.head || document.documentElement).appendChild(xp.hostStyle);
             let t = null;
-            xp.hostObs = new MutationObserver(() => { if (t === null) t = setTimeout(() => { t = null; xpScanFrames(); }, 100); });
+            xp.hostObs = new MutationObserver(() => { if (t === null) t = setTimeout(() => { t = null; if (!xp.on) return; xpScanFrames(); addSilverMax(); }, 100); });
             xp.hostObs.observe(document.body, { childList: true, subtree: true });
             // A frame's document can be replaced without any change on this page (load is the main signal; this
             // is the backup, and cheap: one query every 2 s while the desktop layout is on).
             xp.poll = setInterval(xpScanFrames, 2000);
             xpScanFrames();
+            addSilverMax();
         }
     }
 
@@ -1659,6 +1700,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         xp.on = false;
         xp.hostObs?.disconnect();
         clearInterval(xp.poll);
+        $$(`#destination .${P}-max`).forEach(n => n.remove());
         for (const rec of xp.docs.values()) xpDetach(rec);
         xp.docs.clear();
         xp.hostStyle?.remove();
@@ -1668,6 +1710,61 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
 
     // ------------------------------------------------- on / off
     // The classes go on <body> as soon as it exists, so the big pictures don't flash; marks need the finished page.
+    // "Max" (owner, 12/29) at the Merchant, Damon's shop (Olympus) and the Merchant Quarter (Dragon Realm). A click only fills the
+    // game's own quantity box with what is left of the limit and affordable; buying stays with the game's own button. The
+    // Merchant asks before it buys, the other two don't.
+    const digits = v => parseInt(String(v ?? '').replace(/\D/g, ''), 10);
+    function maxButton(input, asks, read) {
+        const btn = el('button', `${P}-max`, 'Max');
+        btn.type = 'button';
+        btn.title = `Fill in the most you can buy (${asks ? 'the game still asks first' : 'the game buys without asking again'})`;
+        btn.addEventListener('click', () => {
+            const { left, price, money } = read();
+            const can = price > 0 && Number.isFinite(money) ? Math.floor(money / price) : left;
+            input.value = String(Math.max(1, Math.min(left, can)));
+        });
+        return btn;
+    }
+
+    function addMaxButtons() {
+        for (const card of $$('.card[data-merch-id][data-currency="gold"]')) {
+            const wrap = $('.qty-wrap', card), input = $('.qty-input', card);
+            if (!wrap || !input || !(Number(card.dataset.maxq) > 1) || $(`.${P}-max`, wrap)) continue;
+            wrap.append(maxButton(input, true, () => ({ left: Number(card.dataset.maxq) - (Number(card.dataset.bought) || 0),
+                price: Number(card.dataset.price) || 0, money: digits($('#goldBalance')?.textContent) })));
+        }
+    }
+
+    // Damon: only offers with a weekly limit. The game draws the list again after each purchase, so watch it.
+    let damonObs = null;
+    function addDamonMax() {
+        for (const card of $$('#damonShopGrid .damon-item-card')) {
+            const input = $('.damon-qty', card), meta = $('.damon-item-meta', card)?.textContent || '';
+            if (!input || input.disabled || !(Number(input.max) > 1) || !/Weekly limit:/i.test(meta) || $(`.${P}-max`, card)) continue;
+            input.after(maxButton(input, false, () => ({ left: Number(input.max),
+                price: digits(meta.match(/Price:\s*([\d,.]+)/i)?.[1]), money: digits($('#damonShopGold')?.textContent) })));
+        }
+    }
+    function enableDamonMax() {
+        const grid = $('#damonShopGrid');
+        if (!grid || damonObs) return;
+        damonObs = new MutationObserver(addDamonMax);
+        damonObs.observe(grid, { childList: true });
+        addDamonMax();
+    }
+    function disableDamonMax() { damonObs?.disconnect(); damonObs = null; }
+
+    // Merchant Quarter: called from the event page's own watcher (enableXp), because the popup is filled later and after each purchase.
+    function addSilverMax() {
+        for (const card of $$('#destination .sc-view-shop .sc-card-shop')) {
+            const input = $('.sc-form input[name="quantity"]', card);
+            const price = [...card.children].find(n => n.matches('p') && /Dragon Silver/i.test(n.textContent));
+            if (!input || !price || !(Number(input.max) > 1) || $('.sc-action:disabled', card) || $(`.${P}-max`, card)) continue;
+            input.after(maxButton(input, false, () => ({ left: Number(input.max), price: digits(price.textContent),
+                money: digits($('#destination .sc-toolbar span')?.textContent) })));
+        }
+    }
+
     let marked = false;
     function mark() {
         if (marked || !DESKTOP.matches || document.readyState === 'loading') return;
@@ -1678,14 +1775,17 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         if (PAGE === 'guild_dungeon') markGuildDungeons();
         if (PAGE === 'guild_dash') markOpenDungeons();
         if (PAGE === 'event_page') enableSpinSkip();
+        if (PAGE === 'merchant') addMaxButtons();
+        if (PAGE === 'olympus') enableDamonMax();
         enableXp();
     }
 
     function unmark() {
         marked = false;
+        disableDamonMax();
         disableSpinSkip();
         disableXp();
-        $$(`.${P}-iname`).forEach(n => n.remove());
+        $$(`.${P}-iname, .${P}-max`).forEach(n => n.remove());
         for (const a of ['min', 'type']) $$(`[data-vdc-${a}]`).forEach(n => n.removeAttribute(`data-vdc-${a}`));
         for (const c of ['card', 'done', 'open', 'pet', 'pet-acts', 'pet-copies', 'same', 'gd-desc', 'gd-open', 'gd-od']) {
             $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));

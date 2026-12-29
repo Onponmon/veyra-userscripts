@@ -1,7 +1,7 @@
 # Veyra userscripts
 
 Eight optional add-ons for the browser game Veyra (demonicscans.org / veyragame.com), for computer (Tampermonkey) and
-iPhone (Stay). Pick any: each works on its own. They are made for manual play: most only show information, and the
+phone (iPhone: Stay; Android: a browser with Tampermonkey, such as Firefox, not tried on a real phone yet). Pick any: each works on its own. They are made for manual play: most only show information, and the
 buttons that can send something to the game (Claim, joining from the Battle Panel, Collect Loot, and the 1000-stamina
 attack) do it only when you tap them. The 1000-stamina attack (World Breaker Slash) appears next to the 200 one, on wave
 pages through the Active Wave Suite or Mobile Interface and on battle pages through the Battle Panel Suite or Mobile
@@ -11,8 +11,8 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 | Piece | Version | Runs on | Install |
 | --- | --- | --- | --- |
-| Veyra - Mobile Interface | 0.4.28 | iPhone only | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
-| Veyra - Desktop Compact | 0.2.3 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
+| Veyra - Mobile Interface | 0.4.29 | phones only (iPhone or Android) | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
+| Veyra - Desktop Compact | 0.2.4 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
 | Veyra - Skip Animation | 0.1.0 | computer + iPhone | [veyra-skip-animation.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-skip-animation.user.js) |
 | Veyra - Active Wave Suite | 0.12.0 | computer + iPhone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.6.0 | computer + iPhone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
@@ -22,7 +22,7 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 ## What each one does
 
-**Veyra - Mobile Interface**: Phone layout for Veyra (portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a compact mail chip, chat closes…
+**Veyra - Mobile Interface**: Phone layout for Veyra (iPhone and Android phones, portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a…
 
 **Veyra - Desktop Compact**: Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, expeditions and the other lists as short rows with small pictures; smaller tiles on the home page. Winter event: a "Skip…
 
