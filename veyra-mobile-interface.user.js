@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.31
+// @version      0.4.32
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -169,6 +169,9 @@
  * 0.4.31 (12/29, user request): wave pages in landscape: five small cards per row (four on small phones) instead of two rows
  *        side by side; a tap on the picture selects the monster. Battle pages: Possible Loot as short rows with 40px pictures
  *        (72px before), three per row in landscape; the rarity shows in the section title only.
+ * 0.4.32 (12/29, owner's phone test): wave monsters: a tap anywhere on a card that isn't a control opens the details (iPhones
+ *        ignored taps on the text; before only name and HP bar counted), ▾ beside the HP in landscape shows it. Dead cards in
+ *        landscape: Claim and View side by side, as in the Guild Dungeon Suite.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -191,7 +194,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.31';
+    const VERSION = '0.4.32';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -356,6 +359,8 @@ ${C}.${P}-sel{grid-template-columns:40px 52px minmax(0,1fr) auto;
 ${C} > *{grid-column:1/-1;margin-left:0!important;margin-right:0!important;min-width:0;}
 ${C} > img.monster-img{grid-area:thumb;width:52px!important;height:52px!important;max-width:none!important;
   object-fit:cover;margin:0!important;align-self:start;}
+/* cursor: iPhones send no tap for plain text to a listener on the page unless it looks clickable. */
+${C}{cursor:pointer;-webkit-tap-highlight-color:transparent;}
 ${C} > h3{grid-area:name;margin:0!important;font-size:14px!important;line-height:1.3!important;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 ${C}.${P}-open > h3{white-space:normal;}
@@ -2060,7 +2065,9 @@ ${C} .pickWrap{grid-area:thumb;z-index:3;min-height:0;align-items:flex-start;jus
   background:none!important;border:2px solid transparent!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 ${C} .pickWrap:has(input:checked){border-color:#4be08a!important;background:rgba(0,255,140,.12)!important;}
 ${C} > .hp-bar{height:6px!important;margin:3px 0 0!important;}
-${C} > .${P}-hp{justify-self:start;margin-top:2px!important;}
+${C} > .${P}-hp{justify-self:stretch;display:flex;justify-content:space-between;margin-top:2px!important;}
+${C} > .${P}-hp::after{content:'▾';font-size:13px;line-height:1;}
+${C}.${P}-open > .${P}-hp::after{content:'▴';}
 ${C} > .${P}-dt,${C} > .vws-slot.vws-slot-timer{grid-area:thumb;align-self:end;justify-self:end;z-index:4!important;margin:0 3px 3px 0!important;pointer-events:none;}
 ${C} > .vws-slot.vws-slot-timer,${C} > .${P}-dt .death-timer,${C} > .death-timer.${P}-dt{padding:1px 5px!important;font-size:10px!important;background:rgba(0,0,0,.78)!important;}
 ${C} > .vws-slot.vws-slot-metrics,${C} > .vws-slot.vws-slot-metrics.is-dead,${C} > .monster-select-row > .party-chip{margin:3px 0 0!important;}
@@ -2075,6 +2082,12 @@ ${C} > .${P}-act .continue-btn,${C} > .${P}-act-join > button.join-btn{font-size
 ${C} > .${P}-act > a.join-btn{display:flex!important;align-items:center;justify-content:center;}
 ${C} > .vws-slot-claim{margin:4px 0 0!important;}
 ${C} > .vws-slot-claim .vws-claim-btn{flex:1 1 100%;padding-left:4px!important;padding-right:4px!important;}
+/* Claim beside View. Once the slot has a message (result, error) it takes the whole width again. */
+${C}:has(> .vws-slot-claim > .vws-claim-btn):not(:has(> .vws-slot-claim > .vws-claim-msg)){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px;
+  grid-template-areas:"thumb thumb" "name name" "hp hp" "hpt hpt" "met met" "loot loot" "claim act" "race race" "stats stats";}
+${C}:not(:has(> .vws-slot-claim > .vws-claim-msg)) > .vws-slot-claim:has(> .vws-claim-btn){grid-area:claim;align-self:stretch;margin:5px 0 0!important;}
+${C}:has(> .vws-slot-claim) > .${P}-act{text-decoration:none!important;}
+${C}:has(> .vws-slot-claim) > .${P}-act button,${C} > .vws-slot-claim .vws-claim-btn{min-height:36px!important;font-size:12px!important;white-space:nowrap;text-decoration:none!important;}
 ${T} .loot-grid .loot-stats{gap:0 6px!important;}
 ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
 }
@@ -2153,8 +2166,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         if (!on) return;
         const target = event.target instanceof Element ? event.target : null;
         const card = target?.closest('.monster-card');
-        if (!card || target.closest('a, button, label, input, select, .vws-slot-loot')) return;
-        if (!target.closest(`img.monster-img, h3, .hp-bar, .${P}-hp`)) return;
+        if (!card || target.closest('a, button, label, input, select, .pickWrap, .vws-slot-loot, .vws-slot-claim')) return;
         card.classList.toggle(`${P}-open`);
     }
 

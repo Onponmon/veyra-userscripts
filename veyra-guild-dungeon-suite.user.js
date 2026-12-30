@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Veyra | Guild Dungeon Suite
 // @namespace    https://veyragame.com/
-// @version      0.7.3
+// @version      0.8.0
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @author       Onponmon
@@ -20,6 +20,10 @@
 // Execution order: Tracker -> Direct Loot -> Navigator -> Targeted Loot -> Page layout -> Hidden-suite notice.
 // Keep existing localStorage and sessionStorage keys for migration.
 // Do not enable the three legacy scripts alongside this suite.
+//
+// v0.8.0 (2026-12-29, owner's notes after playing with 0.7.3): sub-groups: inside each group one folding line per monster
+//    with its count. "Loot these N" takes the monsters of the lines that are open. Phones: the monster dropdown is a
+//    row of chips to swipe, one at a time, as on the wave pages; desktop keeps the dropdown.
 //
 // v0.7.3 (2026-12-29, owner's landscape screenshot): phone cards in landscape: the EXP rate is no longer cut off and
 //    damage and EXP stay inside the card; five cards per row instead of six (owner).
@@ -439,7 +443,7 @@
      const bar = el('div');
      bar.id = `${KEY}-toolbar`;
 
-     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.7.3'));
+     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.8.0'));
 
      statusEl = el('span', `${KEY}-status`, `${joined.length}/${allCards.length} joined`);
      statusEl.setAttribute('role', 'status');
@@ -966,17 +970,19 @@
   // Every group starts folded. A floor with a single monster (a boss room) has nothing to sort, so its group opens.
   const startOpen = id => cards.length === 1 && classify(cards[0]) === id;
   const open = Object.fromEntries(groups.map(g => [g.id, startOpen(g.id)]));
+  const subOpen = new Set();   // sub-groups that are open, as "group|monster"; folded at first
   try {
     hidePictures = localStorage.getItem(PICTURES_KEY) === '1';
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
     if (saved) {
       for (const g of groups) if (typeof saved.open?.[g.id] === 'boolean') open[g.id] = saved.open[g.id];
       if (typeCounts.has(saved.type)) type = saved.type;
+      if (Array.isArray(saved.subs)) for (const key of saved.subs) if (typeof key === 'string') subOpen.add(key);
     }
   } catch { /* storage blocked or damaged: defaults */ }
   function save() {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({open, type}));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({open, type, subs:[...subOpen]}));
       localStorage.setItem(PICTURES_KEY, hidePictures ? '1' : '0');
     } catch { /* the page works without saved preferences */ }
   }
@@ -989,7 +995,7 @@
   style.textContent = `
     ${R} { margin:10px 0 12px; color:#e7e9f6; font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif; }
     ${R} * { box-sizing:border-box; }
-    ${R} [hidden], ${R} .${KEY}-items > .mon.${KEY}-off { display:none!important; }
+    ${R} [hidden], ${R} .${KEY}-items > .mon.${KEY}-off, ${R} .${KEY}-items > .mon.${KEY}-tuck { display:none!important; }
     ${R} .${KEY}-ctl { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
     ${R} button { font:inherit; margin:0; padding:7px 12px; border:1px solid #3a3c55; border-radius:10px; background:#2a2b3a; color:#fff; cursor:pointer; }
     ${R} button:disabled { opacity:.5; cursor:default; }
@@ -1019,6 +1025,11 @@
     ${R} .${KEY}-count { margin-left:auto; color:#d5dcef; font-variant-numeric:tabular-nums; }
     ${R} .${KEY}-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; padding:8px; }
     ${R} .${KEY}-section.is-empty .${KEY}-items { display:none; }
+    ${R} button.${KEY}-sub { grid-column:1 / -1; display:flex; align-items:center; gap:8px; width:100%; min-width:0; min-height:36px; padding:6px 10px; border-color:#343d54; border-radius:8px; background:#1d2434; color:#e7e9f6; font-weight:600; text-align:left; }
+    ${R} .${KEY}-sub::before { content:'▸'; color:#b2bdd8; }
+    ${R} .${KEY}-sub[aria-expanded="true"]::before { content:'▾'; }
+    ${R} .${KEY}-sub > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    ${R} .${KEY}-chips { display:none; }
 
     ${R} .${KEY}-items > .mon { display:flex!important; flex-direction:column!important; flex-wrap:nowrap!important; align-items:stretch!important; gap:4px!important; margin:0!important; padding:6px!important; min-width:0; }
     ${R} .${KEY}-items > .mon.dead { opacity:1; }
@@ -1060,6 +1071,16 @@
       ${R} .${KEY}-more { display:block; }
       ${R} button { padding:8px 11px; }
       ${R} .${KEY}-tools { gap:6px; }
+      ${R} .${KEY}-ctl > .${KEY}-pick { display:none; }
+      /* The wave pages' type chips (Mobile Interface), same look. */
+      ${R} .${KEY}-chips { flex:1 1 100%; min-width:0; display:flex; gap:6px; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; touch-action:manipulation; }
+      ${R} .${KEY}-chips::-webkit-scrollbar { display:none; }
+      ${R} .${KEY}-chips > button { flex:none; min-height:36px; padding:0 12px; border:1px solid rgba(255,255,255,.22); border-radius:18px; background:rgba(16,18,26,.92); color:#e6e9ff; font-weight:600; line-height:1; white-space:nowrap; }
+      ${R} .${KEY}-chips > button > span { margin-left:5px; opacity:.7; font-variant-numeric:tabular-nums; }
+      ${R} .${KEY}-chips > button.is-yes { border-color:#35d56e; background:#17442c; }
+      ${R} .${KEY}-chips > button.is-no { border-color:#7d3640; background:#33181d; }
+      ${R} .${KEY}-chips > button[aria-pressed="true"] { border-color:#e6e9ff; background:#e6e9ff; color:#10121a; }
+      ${R} button.${KEY}-sub { min-height:38px; padding:5px 10px; }
       /* iPhones zoom the page into a list with text under 16px. So the real list lies unseen over a small label. */
       ${R} .${KEY}-pick { height:34px; border:1px solid #3a3c55; border-radius:10px; background:#121522; }
       ${R} .${KEY}-pick > span { display:block; padding:0 24px 0 10px; line-height:32px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1138,15 +1159,23 @@
   resetButton.title = 'Clears the filters and folds the groups again';
   tools.append(moreButton, picturesButton, resetButton);
   const theseButton = el('button', `${KEY}-these`);
-  ctl.append(typePick, tools);
+  // Phones show the same choice as chips; the phone styles decide which of the two is seen.
+  const chips = el('div', `${KEY}-chips`);
+  chips.setAttribute('role', 'group');
+  chips.setAttribute('aria-label', 'Monster');
+  ctl.append(typePick, chips, tools);
 
   for (const [name, count] of [['', cards.length], ...typeCounts]) {
     const option = el('option', '', `${name || 'All monsters'} (${count})`);
     option.dataset.text = option.textContent;
     option.value = name;
     typeSelect.append(option);
+    const chip = el('button', '', name || 'All');
+    chip.dataset.type = name;
+    chip.append(el('span', '', String(count)));
+    chips.append(chip);
   }
-  typePick.hidden = typeCounts.size < 2;
+  typePick.hidden = chips.hidden = typeCounts.size < 2;
 
   // The Tracker's status line sits under the filters.
   const trackerToolbar = document.getElementById('v-gddlt-toolbar');
@@ -1204,6 +1233,29 @@
       option.className = yes ? 'is-yes' : no ? 'is-no' : '';
       option.disabled = no;
     }
+    for (const chip of chips.children) {
+      const option = [...typeSelect.options].find(o => o.value === chip.dataset.type);
+      chip.className = option.className;
+      chip.disabled = option.disabled;
+      chip.setAttribute('aria-pressed', String(chip.dataset.type === type));
+    }
+  }
+
+  // The line above each monster's cards in a group. Folded lines hide their cards (v-gdmn-tuck).
+  const subs = new Map();
+  function subLine(group, name) {
+    const key = `${group}|${name}`;
+    if (!subs.has(key)) {
+      const line = el('button', `${KEY}-sub`);
+      line.dataset.name = name;
+      line.append(el('span', '', name), el('span', `${KEY}-count`));
+      line.addEventListener('click', () => {
+        if (!subOpen.delete(key)) subOpen.add(key);
+        changed();
+      });
+      subs.set(key, line);
+    }
+    return subs.get(key);
   }
 
   // Encounters "Loot these N" would claim: lootable, on screen, and not already tried on this page.
@@ -1213,21 +1265,47 @@
     const lootable = [];
     lootIds = [];
     const joinIds = [];
-    for (const entry of entries) {
-      const group = classify(entry.card);
-      const visible = matches(entry, group);
-      const tally = seen[group];
-      const {items} = sections.get(group);
-      // Move a card only when it isn't in its place yet, so pictures and scrolling stay put.
-      if (items.children[tally.total] !== entry.card) items.insertBefore(entry.card, items.children[tally.total] || null);
-      entry.card.classList.toggle(`${KEY}-off`, !visible);
-      tally.total++;
-      if (visible) tally.shown++;
-      if (visible && group === 'join') joinIds.push(entry.id);
-      if (group === 'loot' && !entry.card.classList.contains('v-gddl-tried')) {
-        lootable.push(entry.id);
-        if (visible) lootIds.push(entry.id);
+    const members = Object.fromEntries(groups.map(g => [g.id, new Map()]));
+    for (const entry of entries) {   // sorted by name, so each monster's cards stay together
+      const names = members[classify(entry.card)];
+      if (!names.has(entry.name)) names.set(entry.name, []);
+      names.get(entry.name).push(entry);
+    }
+    for (const {id: group} of groups) {
+      const names = members[group], tally = seen[group];
+      const total = [...names.values()].reduce((n, list) => n + list.length, 0);
+      // No lines when they'd sort nothing: one monster picked or present, or a single card of each.
+      const split = !type && names.size > 1 && total > names.size;
+      const order = [];
+      for (const [name, list] of names) {
+        const line = split ? subLine(group, name) : null;
+        const folded = split && !subOpen.has(`${group}|${name}`);
+        let shown = 0;
+        if (line) order.push(line);
+        for (const entry of list) {
+          const visible = matches(entry, group);
+          order.push(entry.card);
+          entry.card.classList.toggle(`${KEY}-off`, !visible);
+          entry.card.classList.toggle(`${KEY}-tuck`, folded);
+          if (visible) shown++;
+          if (visible && group === 'join') joinIds.push(entry.id);
+          if (group === 'loot' && !entry.card.classList.contains('v-gddl-tried')) {
+            lootable.push(entry.id);
+            if (visible && !folded) lootIds.push(entry.id);
+          }
+        }
+        tally.total += list.length;
+        tally.shown += shown;
+        if (line) {
+          line.lastChild.textContent = shown === list.length ? String(shown) : `${shown} of ${list.length}`;
+          line.setAttribute('aria-expanded', String(!folded));
+          line.hidden = !shown;
+        }
       }
+      // Move a card only when it isn't in its place yet, so pictures and scrolling stay put.
+      const {items} = sections.get(group);
+      for (const node of [...items.children]) if (node.classList.contains(`${KEY}-sub`) && !order.includes(node)) node.remove();
+      order.forEach((node, i) => { if (items.children[i] !== node) items.insertBefore(node, items.children[i] || null); });
     }
     const [tone, words] = joinTone(joinIds);
     const filtering = !!(type || lootTarget);
@@ -1260,9 +1338,17 @@
 
   moreButton.addEventListener('click', () => { filtersOpen = !filtersOpen; redraw(); });
   typeSelect.addEventListener('change', () => { type = typeSelect.value; changed(); });
+  chips.addEventListener('click', event => {
+    const chip = event.target.closest('button');
+    if (!chip) return;
+    type = chip.dataset.type === type ? '' : chip.dataset.type;   // the chosen chip again: back to All
+    changed();
+  });
   picturesButton.addEventListener('click', () => { hidePictures = !hidePictures; changed(); });
   resetButton.addEventListener('click', () => {
     type = '';
+    subOpen.clear();
+    chips.scrollLeft = 0;
     hidePictures = false;
     for (const g of groups) { sections.get(g.id).section.open = open[g.id] = startOpen(g.id); }
     document.dispatchEvent(new CustomEvent('v-gdtl-clear'));
@@ -1295,6 +1381,8 @@
 
   for (const entry of entries) dress(entry.card, entry.name);
   redraw();
+  const chosen = type && chips.querySelector('[aria-pressed="true"]');   // kept over a reload: bring it into view
+  if (chosen) chips.scrollLeft = chosen.offsetLeft - chips.offsetLeft - 40;
   document.dispatchEvent(new CustomEvent('v-gdmn-ready', {detail:{instance, hall}}));
 })();
 
