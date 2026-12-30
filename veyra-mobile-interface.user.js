@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.34
+// @version      0.4.35
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -176,6 +176,9 @@
  *        (full HP, then ATK, DEF and players joined as chips), and an open card keeps its width, so its neighbours stay put.
  * 0.4.34 (12/29, owner's phone test): solo PvP match in landscape: battle log text as small as in portrait (iPhones enlarge
  *        long lines sideways unless told not to); the log's time shows its first digit.
+ * 0.4.35 (12/30, owner request): PvP season page: "Recent battles" button at the top opens the game's Solo and Party lists in a
+ *        pop-up; wins green, losses red, "View battle" on finished matches. PvP match: each side of the battle log in its
+ *        colour, a line between turns, damage highlighted; a finished match shows the whole log, whole sentences.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -198,7 +201,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.34';
+    const VERSION = '0.4.35';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -1178,6 +1181,55 @@ body.${P}-pvpb.solo-duel-test .logLine{align-items:baseline!important;gap:8px!im
 body.${P}-pvpb.solo-duel-test .logText{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal!important;overflow:hidden!important;overflow-wrap:anywhere;line-height:1.35;}
 /* The date wraps onto a line of its own above the visible one, so only the whole time shows, in any font. */
 body.${P}-pvpb.solo-duel-test .logTime{display:flex!important;flex-direction:column;justify-content:flex-end;align-self:flex-start;flex:0 0 54px;width:54px;height:16px;overflow:hidden;white-space:normal!important;text-align:right;font-size:10.5px!important;line-height:16px!important;}
+
+/* Recent battles (pvp.php): a button at the top, the game's own lists in a pop-up, colours for the results. */
+body.${P}-pvp .${P}-recent-row{display:flex;margin:0 0 8px;}
+body.${P}-pvp .${P}-recent-btn{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:44px;width:100%;justify-content:space-between;padding:8px 16px;border:1px solid rgba(255,195,70,.55);border-radius:12px;background:#16213a;color:#fff;font:700 14px/1.2 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation;}
+body.${P}-pvp .${P}-recent-btn:hover{background:#1e2c4d;}
+.${P}-score{display:inline-flex;gap:3px;}
+.${P}-score i{width:18px;height:18px;border-radius:5px;font:700 11px/18px Arial,sans-serif;text-align:center;color:#07130b;background:#94a3b8;}
+.${P}-score i.${P}-won{background:#4ade80;}
+.${P}-score i.${P}-lost{background:#f87171;}
+.${P}-score i.${P}-live{background:#fbbf24;}
+body.${P}-pvp .leader-card:is(.${P}-won,.${P}-lost,.${P}-live){border-left-width:4px!important;}
+body.${P}-pvp .leader-card.${P}-won{border-left-color:#4ade80!important;background:rgba(34,197,94,.10)!important;}
+body.${P}-pvp .leader-card.${P}-lost{border-left-color:#f87171!important;background:rgba(239,68,68,.10)!important;}
+body.${P}-pvp .leader-card.${P}-live{border-left-color:#fbbf24!important;background:rgba(251,191,36,.10)!important;}
+body.${P}-pvp .leader-card.${P}-won .${P}-result{color:#4ade80;font-weight:700;}
+body.${P}-pvp .leader-card.${P}-lost .${P}-result{color:#f87171;font-weight:700;}
+body.${P}-pvp .leader-card.${P}-live .${P}-result{color:#fbbf24;font-weight:700;}
+body.${P}-pvp .leader-card:is(.${P}-won,.${P}-lost,.${P}-live) > .leader-left{flex:1 1 auto;min-width:0;}
+body.${P}-pvp .leader-card > .${P}-view{flex:none;white-space:nowrap;text-decoration:none;min-height:38px;display:inline-flex!important;align-items:center;padding:0 12px!important;font-size:11px!important;letter-spacing:.02em!important;}
+/* The match number is in the link; the row needs the room. */
+body.${P}-pvp .leader-card:has(> .${P}-view) > .info-pill{display:none!important;}
+html:has(dialog.${P}-recent[open]){overflow:hidden;}
+dialog.${P}-recent{box-sizing:border-box;width:min(680px,calc(100vw - 16px));max-width:none;max-height:min(86vh,900px);margin:auto;padding:0;border:1px solid rgba(148,163,184,.4);border-radius:14px;background:#0b1326;color:#e5edf7;overflow:hidden;}
+@supports (height:100dvh){dialog.${P}-recent{max-height:min(88dvh,900px);}}
+dialog.${P}-recent[open]{display:flex;flex-direction:column;}
+dialog.${P}-recent::backdrop{background:rgba(2,6,15,.72);}
+.${P}-recent-head{flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid rgba(148,163,184,.25);}
+.${P}-recent-head button{min-height:40px;padding:0 14px;border:1px solid rgba(148,163,184,.35);border-radius:10px;background:#16213a;color:#e5edf7;font:700 13px/1 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation;}
+.${P}-recent-head button[aria-pressed="true"]{background:#c9a24a;border-color:#c9a24a;color:#14162a;}
+.${P}-recent-head .${P}-recent-x{margin-left:auto;min-width:44px;padding:0;font-size:16px;}
+.${P}-recent-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 10px 12px;}
+.${P}-recent-body .leaderboard-list{gap:6px!important;margin:0!important;}
+.${P}-recent-body .leader-card{padding:6px 10px!important;}
+/* Battle log (pvp_battle.php): whole sentences, each side in its colour, a line between turns, the time without the date. */
+body.${P}-pvpb .logLine{align-items:flex-start!important;border-radius:0!important;border-bottom:0!important;border-left:3px solid transparent;transform:none!important;}
+body.${P}-pvpb .logLine.${P}-ally{border-left-color:#60a5fa;background:rgba(59,130,246,.10);}
+body.${P}-pvpb .logLine.${P}-enemy{border-left-color:#f87171;background:rgba(239,68,68,.09);}
+body.${P}-pvpb .logLine.${P}-turn{margin-top:6px;border-top:1px solid rgba(148,163,184,.28);}
+body.${P}-pvpb .logLine.${P}-turn .logText{font-weight:700;}
+body.${P}-pvpb .logLine.${P}-turn.${P}-ally .logText{color:#93c5fd;}
+body.${P}-pvpb .logLine.${P}-turn.${P}-enemy .logText{color:#fca5a5;}
+body.${P}-pvpb .logLine.${P}-key .logText{color:#ffd76a;font-weight:700;}
+::highlight(${P}-dmg){color:#ffd76a;}
+body.${P}-pvpb #battleLogCard{scroll-margin-top:92px;}
+body.${P}-pvpb .logLine{padding:4px 6px!important;}
+body.${P}-pvpb .logLine.${P}-turn{margin-top:4px;}
+/* A finished match: the log at its full length, whole sentences; the page scrolls. While a match runs, one screen as before. */
+body.${P}-pvpb.${P}-ended .logBox{flex:none!important;height:auto!important;max-height:none!important;overflow:visible!important;}
+body.${P}-pvpb.${P}-ended .logText{display:block!important;-webkit-line-clamp:none!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere;line-height:1.4;font-size:13px;}
 
 /* Adventurer's Guild: a quest is its title, objective and reward; tap for the story. Shop and ranks: short rows. */
 body.${P}-adv .quests-header{gap:4px!important;margin:0 0 6px!important;}
@@ -4092,6 +4144,138 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         }
     }
 
+    // ------------------------------------------------- PvP: recent battles and the battle log (owner, 12/30)
+    // The same code in the Mobile Interface and Desktop Compact. No requests: the lists are already on the page, "View battle"
+    // is a plain link to the game's own match page.
+    const RESULT = /^(You(?:r party)? (?:attacked|defended) - )(Won|Lost|In Progress)\b(.*)$/i;
+    let recentDlg = null;
+    function recentLists() {
+        return $$('.section').map(sec => {
+            const kind = (clean($('.section-title', sec)?.textContent).match(/^Recent (Solo|Party) Battles$/i) || [])[1];
+            return kind && { kind, sec };
+        }).filter(Boolean);
+    }
+    function addRecent() {
+        const lists = recentLists(), before = $('.panel--banner') || $('.page-inner > .banner');
+        if (!lists.length || !before || $(`.${P}-recent-row`)) return;
+        for (const { sec } of lists) for (const card of $$('.leader-card', sec)) {
+            const line = $$('.leader-meta-line', card).find(n => RESULT.test(clean(n.textContent)));
+            if (!line) continue;
+            const [, how, result, rest] = clean(line.textContent).match(RESULT);
+            card.classList.add(`${P}-${/won/i.test(result) ? 'won' : /lost/i.test(result) ? 'lost' : 'live'}`);
+            line.dataset.vmiLine = line.textContent;
+            line.replaceChildren(how, el('span', `${P}-result`, result), rest);
+            const pill = $(':scope > .info-pill', card), id = (clean(pill?.textContent).match(/#(\d+)/) || [])[1];
+            if (!id || $('a[href*="pvp_battle.php"]', card)) continue;
+            const a = el('a', `section-btn ${P}-view`, 'View battle');
+            a.href = `pvp_battle.php?match_id=${id}#battleLogCard`;
+            a.title = `Match #${id}`;
+            pill.after(a);
+        }
+        const row = el('div', `${P}-recent-row`), btn = el('button', `${P}-recent-btn`, '⚔️ Recent battles');
+        btn.type = 'button';
+        // The latest ten solo results, newest first.
+        const solo = lists.find(l => /solo/i.test(l.kind)), score = el('span', `${P}-score`);
+        for (const card of solo ? $$('.leader-card', solo.sec).slice(0, 10) : []) {
+            const r = ['won', 'lost', 'live'].find(c => card.classList.contains(`${P}-${c}`));
+            if (r) score.append(el('i', `${P}-${r}`, { won: 'W', lost: 'L', live: '…' }[r]));
+        }
+        if (score.children.length) { btn.append(score); score.title = 'Latest solo matches, newest first'; }
+        btn.addEventListener('click', openRecent);
+        row.append(btn);
+        before.before(row);
+    }
+    // Built when opened and removed when closed: other scripts look for the game's "Continue" link and must find only the game's.
+    function openRecent() {
+        const lists = recentLists();
+        if (!lists.length || recentDlg) return;
+        const dlg = recentDlg = el('dialog', `${P}-recent`), head = el('div', `${P}-recent-head`), body = el('div', `${P}-recent-body`);
+        dlg.setAttribute('aria-label', 'Recent battles');
+        const show = kind => {
+            const { sec } = lists.find(l => l.kind === kind) || lists[0], list = $('.leaderboard-list', sec);
+            body.replaceChildren(list && $('.leader-card', list) ? list.cloneNode(true) : el('p', '', 'No battles yet this season.'));
+            body.scrollTop = 0;
+            for (const b of $$('button[aria-pressed]', head)) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+        };
+        for (const { kind } of lists) {
+            const b = el('button', '', `${kind} battles`);
+            b.type = 'button'; b.dataset.kind = kind; b.setAttribute('aria-pressed', 'false');
+            b.addEventListener('click', () => show(kind));
+            head.append(b);
+        }
+        const x = el('button', `${P}-recent-x`, '✕');
+        x.type = 'button'; x.setAttribute('aria-label', 'Close recent battles');
+        x.addEventListener('click', () => dlg.close());
+        head.append(x);
+        dlg.append(head, body);
+        dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+        dlg.addEventListener('close', () => { dlg.remove(); if (recentDlg === dlg) recentDlg = null; });
+        document.body.append(dlg);
+        show(lists[0].kind);
+        dlg.showModal();
+    }
+    function removeRecent() {
+        recentDlg?.close(); recentDlg?.remove(); recentDlg = null;
+        $$(`.${P}-recent-row, .${P}-view`).forEach(n => n.remove());
+        $$(`[data-${P}-line]`).forEach(n => { n.textContent = n.dataset.vmiLine; n.removeAttribute(`data-${P}-line`); });
+        for (const c of ['won', 'lost', 'live']) $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
+    }
+
+    // Battle log: only classes on the game's lines (their text stays as it is: the SkillPlayer and the game's own details read it).
+    let logObs = null, logJump = false;
+    function markLog() {
+        const box = $('#logBox');
+        if (!box) return;
+        const names = ['ally', 'enemy'].flatMap(side => $$(`#${side}Formation .pSlot`)
+            .map(n => [clean(n.dataset.username || $('.uname', n)?.textContent), side])).filter(n => n[0]).sort((a, b) => b[0].length - a[0].length);
+        const ranges = [];
+        for (const line of $$('.logLine', box)) {
+            const node = $('.logText', line), text = clean(node?.textContent);
+            if (names.length && !line.dataset.vmiLog) {
+                line.dataset.vmiLog = '1';
+                const side = (names.find(([n]) => text.startsWith(n + ' ') || text.startsWith(n + "'")) || [])[1];
+                if (side) line.classList.add(`${P}-${side}`);
+                if (/ takes the turn\.$/i.test(text)) line.classList.add(`${P}-turn`);
+                if (/ falls\.$| wins the room\.$| revives?\b/i.test(text)) line.classList.add(`${P}-key`);
+            }
+            // "1,224 damage", "2,000 HP": coloured without touching the text (browsers without highlights skip it).
+            if (window.Highlight && window.CSS?.highlights && node) for (const t of node.childNodes) {
+                const m = t.nodeType === 3 && /\b(?:dealt|suffers|takes|heals|restores|recovers)\b[^\d,.]*([\d,.]*\d)/i.exec(t.data);
+                if (!m) continue;
+                const r = document.createRange(), end = m.index + m[0].length;
+                r.setStart(t, end - m[1].length); r.setEnd(t, end);
+                ranges.push(r);
+            }
+        }
+        if (window.Highlight && window.CSS?.highlights) CSS.highlights.set(`${P}-dmg`, new Highlight(...ranges));
+    }
+    function markEnded() {
+        const ended = /victory|ended/i.test($('#matchStatusBadge')?.textContent || '');
+        document.body.classList.toggle(`${P}-ended`, ended);
+        // Opened with "View battle": the page has its full length only now, so go to the log once more.
+        if (ended && logJump) { logJump = false; if (window.scrollY < 2000) $('#battleLogCard')?.scrollIntoView({ block: 'start' }); }
+    }
+    function enableLog() {
+        const box = $('#logBox'), badge = $('#matchStatusBadge');
+        if (!box || logObs) return;
+        logJump = location.hash === '#battleLogCard';
+        logObs = new MutationObserver(() => { markLog(); markEnded(); });
+        logObs.observe(box, { childList: true });
+        if (badge) logObs.observe(badge, { childList: true, characterData: true, subtree: true });
+        for (const f of ['#allyFormation', '#enemyFormation']) { const n = $(f); if (n && !$('.pSlot', n)) logObs.observe(n, { childList: true }); }
+        markLog(); markEnded();
+    }
+    function disableLog() {
+        if (!logObs) return;
+        logObs.disconnect(); logObs = null;
+        window.CSS?.highlights?.delete(`${P}-dmg`);
+        document.body.classList.remove(`${P}-ended`);
+        for (const line of $$(`[data-${P}-log]`)) {
+            line.removeAttribute(`data-${P}-log`);
+            line.classList.remove(...['ally', 'enemy', 'turn', 'key'].map(c => `${P}-${c}`));
+        }
+    }
+
     function enablePage() {
         if (pg.on || !document.body || !(BAR() || PAGE_CLS) || DASH || GATES || GD) return;
         pg.on = true;
@@ -4109,6 +4293,8 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         if (/^items/.test(PAGE_CLS)) markItems();
         if (PAGE === 'merchant') addMaxButtons();
         if (PAGE === 'olympus') enableDamonMax();
+        if (PAGE === 'pvp') addRecent();
+        if (PAGE === 'pvp_battle') enableLog();
         if (PAGE === 'guild_members') $$('.wrap table tbody > tr').forEach(n => n.classList.add(`${P}-card`));
         if (PAGE === 'adventurers_guild') $$('.quest-row, .adv-shop-row').forEach(n => n.classList.add(`${P}-card`));
     }
@@ -4117,6 +4303,8 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         if (!pg.on) return;
         pg.on = false;
         disableDamonMax();
+        removeRecent();
+        disableLog();
         document.body.classList.remove(`${P}-pg`);
         if (PAGE_CLS) document.body.classList.remove(...pageClasses());
         $$(`.${P}-pg-back`).forEach(n => n.classList.remove(`${P}-pg-back`));
