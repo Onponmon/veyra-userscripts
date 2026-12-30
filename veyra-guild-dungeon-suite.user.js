@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         Veyra | Guild Dungeon Suite
 // @namespace    https://veyragame.com/
-// @version      0.8.0
+// @version      0.8.1
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js
 // @author       Onponmon
@@ -25,6 +25,9 @@
 //    with its count. "Loot these N" takes the monsters of the lines that are open. Phones: the monster dropdown is a
 //    row of chips to swipe, one at a time, as on the wave pages; desktop keeps the dropdown.
 //
+// v0.8.1 (2026-12-29, owner's request): expected EXP before looting: the Loot Available heading shows the total for the
+//    game's Loot All, each monster's line its own, and "Loot these N" the EXP of what it takes. Added up from the
+//    estimates already on the cards; no extra requests.
 // v0.7.3 (2026-12-29, owner's landscape screenshot): phone cards in landscape: the EXP rate is no longer cut off and
 //    damage and EXP stay inside the card; five cards per row instead of six (owner).
 //
@@ -258,8 +261,15 @@
      return entry;
    }
 
+   // The Navigator adds these up (Loot these N, Loot All). No attribute = not read, or no estimate possible.
+   function shareXp(entry, value) {
+     if (value === null) delete entry.card.dataset.gddltXp; else entry.card.dataset.gddltXp = String(value);
+     document.dispatchEvent(new CustomEvent('v-gddlt-xp'));
+   }
+
    function message(entry, text, error = false) {
      panels(entry);
+     shareXp(entry, null);
      entry.top.replaceChildren(el('span', `${KEY}-message ${error ? `${KEY}-error` : ''}`, text));
      entry.loot.replaceChildren();
    }
@@ -373,6 +383,7 @@
      entry.top.append(damage);
 
      const xp = estimatedBaseXp(entry, report);
+     shareXp(entry, xp ? xp.value : null);
      const xpPanel = el('div', `${KEY}-xp`);
 
      const xpLabel = el('span', `${KEY}-xp-label`, 'EXP');
@@ -443,7 +454,7 @@
      const bar = el('div');
      bar.id = `${KEY}-toolbar`;
 
-     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.8.0'));
+     bar.append(el('strong', `${KEY}-title`, 'Guild Dungeon Suite v0.8.1'));
 
      statusEl = el('span', `${KEY}-status`, `${joined.length}/${allCards.length} joined`);
      statusEl.setAttribute('role', 'status');
@@ -1029,6 +1040,8 @@
     ${R} .${KEY}-sub::before { content:'▸'; color:#b2bdd8; }
     ${R} .${KEY}-sub[aria-expanded="true"]::before { content:'▾'; }
     ${R} .${KEY}-sub > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    ${R} .${KEY}-sub > .${KEY}-xp { flex:none; margin-left:auto; color:#d6a5ff; font-size:12px; font-weight:400; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    ${R} .${KEY}-sub > .${KEY}-xp:not(:empty) + .${KEY}-count { margin-left:0; }
     ${R} .${KEY}-chips { display:none; }
 
     ${R} .${KEY}-items > .mon { display:flex!important; flex-direction:column!important; flex-wrap:nowrap!important; align-items:stretch!important; gap:4px!important; margin:0!important; padding:6px!important; min-width:0; }
@@ -1120,6 +1133,13 @@
       ${R} .v-gddlt-damage, ${R} .v-gddlt-xp { gap:4px; }
       ${R} .mon .${KEY}-act { grid-column:4; grid-row:1 / span 5; align-self:center; flex-direction:column; flex-wrap:nowrap; width:76px; margin:0 0 0 8px!important; padding:0; }
       ${R} .mon .${KEY}-act > a.btn, ${R} .mon .${KEY}-act > button { flex:none; width:100%; padding:9px 2px!important; }
+    }
+    /* Portrait: the Loot All total under the heading, so long totals fit. */
+    @media (max-width:600px) {
+      ${R} .${KEY}-section[data-group="loot"] > summary { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 8px; }
+      ${R} [data-group="loot"] > summary::before, ${R} [data-group="loot"] > summary > .${KEY}-count { grid-row:1 / span 2; align-self:center; }
+      ${R} [data-group="loot"] > summary > .${KEY}-count { grid-column:3; }
+      ${R} [data-group="loot"] > summary > .${KEY}-note { grid-column:2; grid-row:2; }
     }
     /* Landscape: a whole card fits between the bars. */
     @media (min-width:601px) and (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
@@ -1248,7 +1268,7 @@
     if (!subs.has(key)) {
       const line = el('button', `${KEY}-sub`);
       line.dataset.name = name;
-      line.append(el('span', '', name), el('span', `${KEY}-count`));
+      line.append(el('span', '', name), el('span', `${KEY}-xp`), el('span', `${KEY}-count`));
       line.addEventListener('click', () => {
         if (!subOpen.delete(key)) subOpen.add(key);
         changed();
@@ -1258,12 +1278,34 @@
     return subs.get(key);
   }
 
+  // Expected EXP of some lootable monsters, from the Tracker's estimate on each card. Says how many are missing.
+  const nf = new Intl.NumberFormat('en-US');
+  function xpText(ids) {
+    const known = ids.map(id => cardOf.get(id).dataset.gddltXp).filter(v => v !== undefined).map(Number);
+    if (!known.length) return ids.length ? 'EXP not read yet' : '';
+    const missing = ids.length - known.length;
+    return `≈ ${nf.format(known.reduce((a, b) => a + b, 0))} EXP${missing ? ` (${missing} not read)` : ''}`;
+  }
+  const cardOf = new Map(entries.map(e => [e.id, e.card]));
+  let lootAllIds = [];              // what the game's Loot All takes: this floor's whole Loot Available group
+  const lineIds = new Map();        // monster's line in Loot Available -> its lootable ids on screen
+  function paintXp() {
+    const all = xpText(lootAllIds), {note} = sections.get('loot');
+    note.textContent = all && `Loot All ${all}`;
+    note.title = 'Expected EXP, added up from the cards. The payout may differ (bonuses, rounding).';
+    for (const [line, ids] of lineIds) line.children[1].textContent = xpText(ids);
+    if (!batch) theseButton.textContent = `🎁 Loot these ${lootIds.length} · ${xpText(lootIds)}`;
+  }
+  let xpTimer = 0;
+  document.addEventListener('v-gddlt-xp', () => { if (!xpTimer) xpTimer = setTimeout(() => { xpTimer = 0; paintXp(); }, 100); });
+
   // Encounters "Loot these N" would claim: lootable, on screen, and not already tried on this page.
   let lootIds = [];
   function redraw() {
     const seen = Object.fromEntries(groups.map(g => [g.id, {total:0, shown:0}]));
     const lootable = [];
     lootIds = [];
+    lineIds.clear();
     const joinIds = [];
     const members = Object.fromEntries(groups.map(g => [g.id, new Map()]));
     for (const entry of entries) {   // sorted by name, so each monster's cards stay together
@@ -1281,7 +1323,9 @@
         const line = split ? subLine(group, name) : null;
         const folded = split && !subOpen.has(`${group}|${name}`);
         let shown = 0;
+        const mine = [];
         if (line) order.push(line);
+        if (line && group === 'loot') lineIds.set(line, mine);
         for (const entry of list) {
           const visible = matches(entry, group);
           order.push(entry.card);
@@ -1291,6 +1335,7 @@
           if (visible && group === 'join') joinIds.push(entry.id);
           if (group === 'loot' && !entry.card.classList.contains('v-gddl-tried')) {
             lootable.push(entry.id);
+            if (visible) mine.push(entry.id);
             if (visible && !folded) lootIds.push(entry.id);
           }
         }
@@ -1326,8 +1371,9 @@
     // All lootable monsters on screen: the game's own Loot All does that, so no second button.
     theseButton.hidden = !batch && (!lootIds.length || lootIds.length === lootable.length);
     theseButton.disabled = !!batch?.stopping;
-    theseButton.textContent = !batch ? `🎁 Loot these ${lootIds.length}`
-      : batch.stopping ? 'Stopping…' : `Looting ${batch.current} of ${batch.total} · tap to stop`;
+    if (batch) theseButton.textContent = batch.stopping ? 'Stopping…' : `Looting ${batch.current} of ${batch.total} · tap to stop`;
+    lootAllIds = lootable;
+    paintXp();
     // Last: Targeted Loot marks its item list for this monster and answers with v-gdtl-filter.
     if (root.dataset.type !== type) {
       root.dataset.type = type;
