@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.38
+// @version      0.4.39
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -179,6 +179,9 @@
  * 0.4.35 (12/30, owner request): PvP season page: "Recent battles" button at the top opens the game's Solo and Party lists in a
  *        pop-up; wins green, losses red, "View battle" on finished matches. PvP match: each side of the battle log in its
  *        colour, a line between turns, damage highlighted; a finished match shows the whole log, whole sentences.
+ * 0.4.39 (12/30, owner request): Pets & Eggs: each egg shows its rarity (Legendary, Epic ...) beside the count, in the game's
+ *   colours. The game only says it on the player page: 13 known eggs are built in, others are remembered when a player page
+ *   showing them is open.
  * 0.4.38 (12/30, owner request): PvP season page: Party members before Leaderboards. Party Management and Party
  *   Invitations pages compact: slim members, small formation slots, short header, party chat field and Send in one row.
  *   From the owner's phone pictures: folded sections no longer show half a line of text (every page), long names stay in
@@ -215,7 +218,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.38';
+    const VERSION = '0.4.39';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -877,6 +880,13 @@ body.${P}-inv #equipment-controls :is(select,button){min-height:36px;}
 
 /* Pets: picture, name, level and stats, power, a thin EXP bar, and the Equip / Unequip button. Tap for the rest
    (Links, Promote, Ascend, Awaken, sigils). */
+/* Egg rarity (0.4.39): beside the count; name, rarity and border in the same colour. */
+body.${P}-petp .slot-box[data-vmi-egg="legendary"]{--vmi-egg:#ffd369;}
+body.${P}-petp .slot-box[data-vmi-egg="epic"]{--vmi-egg:#cda4ff;}
+body.${P}-petp .slot-box[data-vmi-egg="mythical"]{--vmi-egg:#a9dcff;}
+body.${P}-petp .qty-badge[data-vmi-rarity]::after{content:" · " attr(data-vmi-rarity);color:var(--vmi-egg,#b9bfda);}
+body.${P}-petp .slot-box:is([data-vmi-egg="legendary"],[data-vmi-egg="epic"],[data-vmi-egg="mythical"]){border-color:color-mix(in srgb,var(--vmi-egg) 60%,transparent)!important;}
+body.${P}-petp .slot-box:is([data-vmi-egg="legendary"],[data-vmi-egg="epic"],[data-vmi-egg="mythical"]) > .${P}-iname{color:var(--vmi-egg);}
 body.${P}-petp h1{margin-top:4px!important;}
 body.${P}-petp > div:has(> a[href*="team="]){margin:6px 10px 0!important;gap:6px!important;}
 body.${P}-petp > div:has(> a[href*="team="]) > a{flex:1 1 0;min-width:0;padding:8px 4px!important;font-size:12px!important;text-align:center;}
@@ -4288,6 +4298,42 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         }
     }
 
+    // Egg rarity: the pets page doesn't say it, the player page does. Known eggs are listed here; others are remembered (this
+    // browser only) when a player page that shows them is opened. Nothing is fetched.
+    const EGG_KEY = `${P}-eggs`;
+    const EGG_LOOK = { mythical: 'Mythical', legendary: '🔥 Legendary', epic: '💜 Epic', rare: 'Rare', uncommon: 'Uncommon', common: 'Common' };
+    const EGGS = new Map([
+        ...['The Nightfang Egg', 'Egg of Varkhoryn, the Blood-Eclipse Dragon', 'Egg of Thaloryn, the Equilibrium Leviathan',
+            'Egg of Mordrick, the Gilded Blight', 'Norrik Egg'].map(n => [n.toLowerCase(), 'legendary']),
+        ...['Cinderback Egg', 'Egg of Korruth, the Amberback', 'Egg of Nymrith, the Duskleaf Dragon', 'Hellfrost Reindeer Egg', 'Plague Egg',
+            'Egg of Hanurak', 'Egg of the Vinecrown Mandrill', 'Wispurr Egg'].map(n => [n.toLowerCase(), 'epic'])]);
+    function savedEggs() {
+        try { return new Map(Object.entries(JSON.parse(localStorage.getItem(EGG_KEY)) || {})); } catch (_) { return new Map(); }
+    }
+    function learnEggs() {
+        const saved = savedEggs();
+        let changed = false;
+        for (const card of $$('.grid > .card')) {
+            const name = clean($('.name', card)?.textContent).toLowerCase();
+            const rarity = clean($('.rarity-pill', card)?.textContent).toLowerCase().match(/\b(mythical|legendary|epic|rare|uncommon|common)\b/)?.[1];
+            if (!/\begg\b/.test(name) || !rarity || (saved.get(name) || EGGS.get(name)) === rarity) continue;
+            saved.set(name, rarity);
+            changed = true;
+        }
+        if (changed) try { localStorage.setItem(EGG_KEY, JSON.stringify(Object.fromEntries(saved))); } catch (_) { /* ignore */ }
+    }
+    function markEggs() {
+        const saved = savedEggs();
+        for (const box of $$('.container .slot-box:not(.pet-card)')) {
+            const name = clean($('.info-btn[data-name]', box)?.dataset.name).toLowerCase();
+            const rarity = /\begg\b/.test(name) && (saved.get(name) || EGGS.get(name));
+            if (!Object.hasOwn(EGG_LOOK, rarity || '')) continue;
+            box.dataset.vmiEgg = rarity;
+            const count = $(':scope > .qty-badge', box);
+            if (count) count.dataset.vmiRarity = EGG_LOOK[rarity];
+        }
+    }
+
     // "Max" (owner, 12/29) at the Merchant, Damon's shop (Olympus) and the Merchant Quarter (Dragon Realm). A click only fills the
     // game's own quantity box with what is left of the limit and affordable; buying stays with the game's own button. The
     // Merchant asks before it buys, the other two don't.
@@ -4596,6 +4642,8 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         if (PAGE_CLS) document.body.classList.add(...pageClasses());
         if (PAGE_CLS === 'cards') markCards();
         if (/^items/.test(PAGE_CLS)) markItems();
+        if (PAGE === 'pets') markEggs();
+        if (PAGE === 'player') learnEggs();
         if (PAGE === 'merchant') addMaxButtons();
         if (PAGE === 'olympus') enableDamonMax();
         if (PAGE === 'pvp') addPvp();
@@ -4616,7 +4664,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         $$(`.${P}-pg-back`).forEach(n => n.classList.remove(`${P}-pg-back`));
         $$(`.${P}-card`).forEach(n => n.classList.remove(`${P}-card`, `${P}-done`, `${P}-open`));
         $$(`.${P}-iname, .${P}-max`).forEach(n => n.remove());
-        for (const a of ['min', 'type']) $$(`[data-vmi-${a}]`).forEach(n => n.removeAttribute(`data-vmi-${a}`));
+        for (const a of ['min', 'type', 'egg', 'rarity']) $$(`[data-vmi-${a}]`).forEach(n => n.removeAttribute(`data-vmi-${a}`));
         for (const c of ['pet', 'pet-acts', 'pet-copies']) $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
     }
 

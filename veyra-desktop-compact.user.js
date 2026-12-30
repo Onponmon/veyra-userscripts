@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Desktop Compact
 // @namespace    veyra-local-tools
-// @version      0.2.9
+// @version      0.2.10
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @author       Onponmon
@@ -15,6 +15,8 @@
 // @noframes
 // ==/UserScript==
 /*
+ * 0.2.10 (2026-12-30, owner request) Pets & Eggs: each egg shows its rarity (Legendary, Epic ...) in the game's colours. The game
+ *   only says it on the player page: 13 known eggs are built in, others are remembered when a player page showing them is open.
  * 0.2.9 (2026-12-30, owner request) PvP season shop: the shopkeeper as a wide banner and five large cards per row
  *   instead of slim rows. Party members before Leaderboards. Party Management and Party Invitations pages compact;
  *   long names stay in their formation slot, no empty box for a party picture that doesn't load.
@@ -55,7 +57,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.2.9';
+    const VERSION = '0.2.10';
     const P = 'vdc';
     const DESKTOP = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
 
@@ -359,6 +361,13 @@ body.${P}-petp .slot-box:not(.${P}-pet) > .pet-element-line{grid-column:2/-1;gri
 body.${P}-petp .slot-box:not(.${P}-pet) .pet-element-pill{padding:1px 7px!important;gap:5px!important;font-size:10px!important;}
 body.${P}-petp .slot-box:not(.${P}-pet) > :is(.qty-badge,.label){grid-row:3;align-self:center;}
 body.${P}-petp .slot-box:not(.${P}-pet) > .label{grid-column:3/-1;}
+/* Egg rarity (0.2.10): its own line under the name; name and border in the same colour. */
+body.${P}-petp .slot-box > .${P}-egg{grid-column:2/-1;grid-row:2;align-self:start;font-size:12px;line-height:1.3;color:var(--vdc-egg,#b9bfda);}
+body.${P}-petp .slot-box[data-vdc-egg="legendary"]{--vdc-egg:#ffd369;}
+body.${P}-petp .slot-box[data-vdc-egg="epic"]{--vdc-egg:#cda4ff;}
+body.${P}-petp .slot-box[data-vdc-egg="mythical"]{--vdc-egg:#a9dcff;}
+body.${P}-petp .slot-box:is([data-vdc-egg="legendary"],[data-vdc-egg="epic"],[data-vdc-egg="mythical"]){border-color:color-mix(in srgb,var(--vdc-egg) 60%,transparent)!important;}
+body.${P}-petp .slot-box:is([data-vdc-egg="legendary"],[data-vdc-egg="epic"],[data-vdc-egg="mythical"]) > .${P}-iname{color:var(--vdc-egg);}
 body.${P}-petp .slot-box:not(.${P}-pet) > .label.${P}-same{display:none!important;}
 body.${P}-petp .slot-box:not(.${P}-pet) .btn{min-height:26px;padding:3px 10px!important;font-size:12px!important;}
 @media (max-width:1239px){
@@ -1155,6 +1164,41 @@ body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .muted:has(> a.btn){marg
                 if ($(':scope > .btn', d) && !d.matches('.levelup-row')) d.classList.add(`${P}-pet-acts`);
                 else if (!d.children[1] && /^copies\s*:/i.test(clean(d.textContent))) d.classList.add(`${P}-pet-copies`);
             }
+        }
+    }
+
+    // Egg rarity: the pets page doesn't say it, the player page does. Known eggs are listed here; others are remembered (this
+    // browser only) when a player page that shows them is opened. Nothing is fetched.
+    const EGG_KEY = `${P}-eggs`;
+    const EGG_LOOK = { mythical: 'Mythical', legendary: '🔥 Legendary', epic: '💜 Epic', rare: 'Rare', uncommon: 'Uncommon', common: 'Common' };
+    const EGGS = new Map([
+        ...['The Nightfang Egg', 'Egg of Varkhoryn, the Blood-Eclipse Dragon', 'Egg of Thaloryn, the Equilibrium Leviathan',
+            'Egg of Mordrick, the Gilded Blight', 'Norrik Egg'].map(n => [n.toLowerCase(), 'legendary']),
+        ...['Cinderback Egg', 'Egg of Korruth, the Amberback', 'Egg of Nymrith, the Duskleaf Dragon', 'Hellfrost Reindeer Egg', 'Plague Egg',
+            'Egg of Hanurak', 'Egg of the Vinecrown Mandrill', 'Wispurr Egg'].map(n => [n.toLowerCase(), 'epic'])]);
+    function savedEggs() {
+        try { return new Map(Object.entries(JSON.parse(localStorage.getItem(EGG_KEY)) || {})); } catch (_) { return new Map(); }
+    }
+    function learnEggs() {
+        const saved = savedEggs();
+        let changed = false;
+        for (const card of $$('.grid > .card')) {
+            const name = clean($('.name', card)?.textContent).toLowerCase();
+            const rarity = clean($('.rarity-pill', card)?.textContent).toLowerCase().match(/\b(mythical|legendary|epic|rare|uncommon|common)\b/)?.[1];
+            if (!/\begg\b/.test(name) || !rarity || (saved.get(name) || EGGS.get(name)) === rarity) continue;
+            saved.set(name, rarity);
+            changed = true;
+        }
+        if (changed) try { localStorage.setItem(EGG_KEY, JSON.stringify(Object.fromEntries(saved))); } catch (_) { /* ignore */ }
+    }
+    function markEggs() {
+        const saved = savedEggs();
+        for (const box of $$('.container .slot-box:not(.pet-card)')) {
+            const name = clean($('.info-btn[data-name]', box)?.dataset.name).toLowerCase();
+            const rarity = /\begg\b/.test(name) && (saved.get(name) || EGGS.get(name));
+            if (!Object.hasOwn(EGG_LOOK, rarity || '')) continue;
+            box.dataset.vdcEgg = rarity;
+            if (!$(`:scope > .${P}-egg`, box)) box.appendChild(el('div', `${P}-egg`, EGG_LOOK[rarity]));
         }
     }
 
@@ -2139,6 +2183,8 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         marked = true;
         if (LAYOUT === 'cards') markCards();
         if (/^items/.test(LAYOUT)) markItems();
+        if (PAGE === 'pets') markEggs();
+        if (PAGE === 'player') learnEggs();
         if (PAGE === 'adventurers_guild') $$('.quest-row, .adv-shop-row').forEach(n => n.classList.add(`${P}-card`));
         if (PAGE === 'guild_dungeon') markGuildDungeons();
         if (PAGE === 'guild_dash') markOpenDungeons();
@@ -2156,8 +2202,8 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         removePvp();
         disableLog();
         disableXp();
-        $$(`.${P}-iname, .${P}-max`).forEach(n => n.remove());
-        for (const a of ['min', 'type']) $$(`[data-vdc-${a}]`).forEach(n => n.removeAttribute(`data-vdc-${a}`));
+        $$(`.${P}-iname, .${P}-max, .${P}-egg`).forEach(n => n.remove());
+        for (const a of ['min', 'type', 'egg']) $$(`[data-vdc-${a}]`).forEach(n => n.removeAttribute(`data-vdc-${a}`));
         for (const c of ['card', 'done', 'open', 'pet', 'pet-acts', 'pet-copies', 'same', 'gd-desc', 'gd-open', 'gd-od']) {
             $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
         }
