@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.33
+// @version      0.4.34
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -174,6 +174,8 @@
  *        landscape: Claim and View side by side, as in the Guild Dungeon Suite.
  * 0.4.33 (12/29, owner's phone test): wave monsters in landscape: the opened details are as small as the rest of the card
  *        (full HP, then ATK, DEF and players joined as chips), and an open card keeps its width, so its neighbours stay put.
+ * 0.4.34 (12/29, owner's phone test): solo PvP match in landscape: battle log text as small as in portrait (iPhones enlarge
+ *        long lines sideways unless told not to); the log's time shows its first digit.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -196,7 +198,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.33';
+    const VERSION = '0.4.34';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -1106,6 +1108,8 @@ body.${P}-pvp .achievement-bar{height:5px!important;margin:2px 0!important;}
 body.${P}-pvp .achievement-actions{margin-top:4px!important;}
 /* PvP match, Solo (0.4.28; the game's body.solo-duel-test): the whole battle on one screen. Party matches: the game's own layout.
    Hidden because it is on the page twice: the title (bottom bar), "#1", your target and class bar (fighter cards), the two status badges (buttons, note). */
+/* 0.4.34: Safari enlarges wide text blocks in landscape (the battle log came out about 1.7 times its size). */
+body.${P}-pvpb.solo-duel-test,body.${P}-pvpb.solo-duel-test .logBox{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}
 body.${P}-pvpb.solo-duel-test .wrap{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"ally enemy" "control control" "logs logs"!important;
   grid-template-rows:auto auto minmax(0,1fr)!important;gap:8px!important;max-width:none!important;margin:0!important;padding:0 8px!important;box-sizing:border-box;
   --room:calc(100px + var(--${P}-sheet-h,0px) + var(--${P}-float-h,0px) + 14px);min-height:calc(100vh - var(--room))!important;}   /* 100px: the page's top padding; 74px in landscape */
@@ -1172,7 +1176,8 @@ body.${P}-pvpb.solo-duel-test #battleLogCard > .card-b{display:flex!important;fl
 body.${P}-pvpb.solo-duel-test .logBox{flex:1 1 0!important;height:auto!important;min-height:calc(80px + var(--s) * 1.25)!important;max-height:none!important;padding:2px 6px!important;border-radius:10px!important;box-sizing:border-box;}
 body.${P}-pvpb.solo-duel-test .logLine{align-items:baseline!important;gap:8px!important;padding:4px 2px!important;border-radius:0!important;transform:none!important;}
 body.${P}-pvpb.solo-duel-test .logText{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal!important;overflow:hidden!important;overflow-wrap:anywhere;line-height:1.35;}
-body.${P}-pvpb.solo-duel-test .logTime{display:flex!important;justify-content:flex-end;flex:0 0 46px;width:46px;overflow:hidden;font-size:10.5px!important;-webkit-mask-image:linear-gradient(90deg,transparent 3px,#000 6px);mask-image:linear-gradient(90deg,transparent 3px,#000 6px);}
+/* The date wraps onto a line of its own above the visible one, so only the whole time shows, in any font. */
+body.${P}-pvpb.solo-duel-test .logTime{display:flex!important;flex-direction:column;justify-content:flex-end;align-self:flex-start;flex:0 0 54px;width:54px;height:16px;overflow:hidden;white-space:normal!important;text-align:right;font-size:10.5px!important;line-height:16px!important;}
 
 /* Adventurer's Guild: a quest is its title, objective and reward; tap for the story. Shop and ranks: short rows. */
 body.${P}-adv .quests-header{gap:4px!important;margin:0 0 6px!important;}
