@@ -2,12 +2,20 @@
 
 Seven optional add-ons for the browser game Veyra (demonicscans.org / veyragame.com), for computer (Tampermonkey) and
 phone (iPhone: Stay; Android: a browser with Tampermonkey, such as Firefox, not tried on a real phone yet). Pick any: each works on its own. They are made for manual play: most only show information, and the
-buttons that can send something to the game (Claim, joining from the Battle Panel, Collect Loot, and the 1000-stamina
-attack) do it only when you tap them. The 1000-stamina attack (World Breaker Slash) appears next to the 200 one, on wave
+buttons that can send something to the game (Claim, joining from the Battle Panel, Loot and "Loot these N" on guild
+dungeon floors, and the 1000-stamina attack) do it only when you tap them. The 1000-stamina attack (World Breaker Slash) appears next to the 200 one, on wave
 pages through the Active Wave Suite or Mobile Interface and on battle pages through the Battle Panel Suite or Mobile
-Interface. One tap spends 1000 stamina per monster. Nothing plays, attacks or acts in the background.
+Interface. One tap spends 1000 stamina per monster. Nothing plays, attacks or loots by itself.
 
-To install, open a link below with Tampermonkey or Stay installed. Updates come by themselves from the same link.
+## Install
+
+- **Computer:** install Tampermonkey in your browser, open a link below, and press Install. In Chrome or Edge, also turn on
+  "Allow user scripts" (or developer mode) for Tampermonkey in the browser's extension settings, or nothing will run.
+- **iPhone:** install the Stay app and turn it on in Settings → Apps → Safari → Extensions. Then in Stay tap **+**, choose install from link, and paste a link from below. (Opening
+  the link in Safari only shows a tiny "Install?" checkbox, and Discord's built-in browser does nothing.)
+
+Good start: Mobile Interface on a phone, Desktop Compact on a computer, then any of the others. Updates come by themselves
+from the same link.
 
 | Piece | Version | Runs on | Install |
 | --- | --- | --- | --- |
@@ -21,18 +29,18 @@ To install, open a link below with Tampermonkey or Stay installed. Updates come 
 
 ## What each one does
 
-**Veyra - Mobile Interface**: Phone layout for Veyra (iPhone and Android phones, portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a…
+**Veyra - Mobile Interface**: Phone layout for the whole game, portrait and landscape: compact rows, small pictures, a slim bottom bar (menu, back, quick sets, potions, chat) and short battle, wave, dungeon, expedition and PvP pages. Adds a 1000-stamina button on wave and battle pages, extra ☰ menu links and a Max button at the Merchant. Install on phones only.
 
-**Veyra - Desktop Compact**: Computer layout for Veyra, borrowed from the Mobile Interface: items, rewards, shops, pets, expeditions and the other lists as short rows with small pictures; smaller tiles on the home page. ☰ menu: links to Guild…
+**Veyra - Desktop Compact**: The computer counterpart of the Mobile Interface: items, rewards, shops, pets and expeditions as short rows with small pictures, smaller home page tiles, extra ☰ menu links and a Max button at the Merchant. Wave pages keep the game's own layout. Sends nothing to the game.
 
-**Veyra - Active Wave Suite**: MY DMG, expected EXP, loot thresholds, expiry timers and Loot X EXP total for active_wave.php, plus one-tap Claim on graveyard cards with a Loot Gained popup (Close & refresh) and a 1000-stamina button in Wave Multi…
+**Veyra - Active Wave Suite**: Wave pages: your damage, expected EXP, loot thresholds and expiry timers on the cards, the EXP total for Loot X, one-tap Claim on dead monsters with a popup of what you got, and a 1000-stamina button in Wave Multi Targets.
 
-**Veyra - Battle Panel Suite**: Adds a World Breaker Slash (1000 stamina) button to battles that stop at 200. A panel on every wave and guild dungeon battle for viewing and joining the other monsters in the area: previous / current / next encounter…
+**Veyra - Battle Panel Suite**: Wave and guild dungeon battles: a panel with the previous, current and next monster, filters by monster type, HP or timers and loot previews. Tap a card to join and open that battle. Adds a 1000-stamina button to battles that stop at 200.
 
-**Veyra | Guild Dungeon Suite**: Damage/EXP tracker, manual loot, Monster Navigator and Targeted Loot. Discord contact: Onponmon.
+**Veyra | Guild Dungeon Suite**: Guild dungeon floors: monsters as picture cards, grouped into In Combat, Available to Join, Loot Available and Dead, with your damage, expected EXP and loot thresholds. Pick a monster or a target item to see what is worth joining. Loot one monster, or exactly the ones shown with "Loot these N"; the expected EXP is shown first. Discord contact: Onponmon.
 
-**Veyra - Expedition Suite**: Dragon Realm expeditions, desktop and phone. Item Count labels: on the Guild Commission Forge, how many of each requested item you own, whether you have enough, and how many you'd have left. Class Color Banners: on…
+**Veyra - Expedition Suite**: Dragon Realm expeditions: how many of each requested item you own on the Guild Commission Forge, enemy role colours and area / lethal attack warnings on the battle board, and icons for statuses such as poison, burn and shield. Sends nothing to the game.
 
-**Veyra - Completionist Tracker**: Read-only achievements, Dragon Realm quests and inventory-based collections in one panel.
+**Veyra - Completionist Tracker**: One movable panel with your achievements, Dragon Realm quests and collections. Shows on Grakthar, Olympus and Dragon Realm wave pages, and on Dragon Realm maps and battles. Only reads; sends nothing to the game.
 
 Remove older copies of the same script when you install these (two copies side by side can clash).
