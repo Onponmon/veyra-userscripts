@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Desktop Compact
 // @namespace    veyra-local-tools
-// @version      0.2.6
+// @version      0.2.8
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @author       Onponmon
@@ -15,6 +15,13 @@
 // @noframes
 // ==/UserScript==
 /*
+ * 0.2.8 (2026-12-30, owner request) party PvP match compact: fighters about a quarter of their height, the formation
+ *   keeps its shape, the team's name sits in its empty corner. Your own team is always blue and the other red, on the
+ *   cards and in the log (the game calls the attackers "ally", so the log had it the wrong way round when you defended,
+ *   solo too); the result line is green for a win, red for a loss.
+ * 0.2.7 (2026-12-30, owner request) PvP season page rearranged: achievements in one line (what is ready to claim, what is next),
+ *   the recent battles bar below it with Solo and Party results, both ladders side by side, the shop as short rows, three or more
+ *   per row. Attack patterns, leaderboards, party members and recent battles open in a window over the dimmed page.
  * 0.2.6 (2026-12-30, owner request) PvP season page: "Recent battles" button at the top (latest solo results on it) opens the
  *   game's Solo and Party lists in a pop-up; wins green, losses red, "View battle" on finished matches. PvP match: the battle
  *   log shows whole sentences, each side in its colour, a line between turns, damage highlighted; a finished match shows the
@@ -45,7 +52,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.2.6';
+    const VERSION = '0.2.8';
     const P = 'vdc';
     const DESKTOP = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
 
@@ -500,15 +507,54 @@ body.${P}-pvp .shop-main > .shop-buy-row{grid-column:3;grid-row:1/span 3;width:1
 body.${P}-pvp .shop-buy-row > *{flex:0 0 auto!important;min-width:0!important;box-sizing:border-box;}
 body.${P}-pvp .shop-buy-row > input{width:46px!important;height:34px!important;padding:2px 6px!important;}
 body.${P}-pvp .shop-buy-row > button{width:56px!important;height:34px!important;padding:2px!important;}
-/* Recent battles (pvp.php): a button at the top, the game's own lists in a pop-up, colours for the results. */
-body.${P}-pvp .${P}-recent-row{display:flex;margin:0 0 14px;}
-body.${P}-pvp .${P}-recent-btn{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:44px;padding:8px 16px;border:1px solid rgba(255,195,70,.55);border-radius:12px;background:#16213a;color:#fff;font:700 14px/1.2 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation;}
-body.${P}-pvp .${P}-recent-btn:hover{background:#1e2c4d;}
-.${P}-score{display:inline-flex;gap:3px;}
+/* Season page (pvp.php): achievements in one line, recent battles, ladders, buttons, shop; the long sections open in a window. */
+body.${P}-pvp .grid .${P}-tucked{display:none!important;}
+body.${P}-pvp .${P}-recent-row{margin:0 0 14px;}
+body.${P}-pvp .${P}-recent-btn{display:flex;align-items:center;flex-wrap:wrap;gap:6px 24px;width:100%;min-height:48px;padding:10px 16px;border:1px solid rgba(255,195,70,.55);border-radius:12px;background:#16213a;color:#fff;font:400 14px/1.2 Arial,sans-serif;font-family:inherit;text-align:left;cursor:pointer;touch-action:manipulation;}
+body.${P}-pvp :is(.${P}-recent-btn,.${P}-tool):hover{background:#1e2c4d;}
+.${P}-scores{display:flex;flex-wrap:wrap;gap:4px 28px;}
+.${P}-score{display:inline-flex;align-items:center;gap:3px;}
+.${P}-score b{width:42px;font-size:12px;color:#ffd76a;}
 .${P}-score i{width:18px;height:18px;border-radius:5px;font:700 11px/18px Arial,sans-serif;text-align:center;color:#07130b;background:#94a3b8;}
 .${P}-score i.${P}-won{background:#4ade80;}
 .${P}-score i.${P}-lost{background:#f87171;}
 .${P}-score i.${P}-live{background:#fbbf24;}
+body.${P}-pvp .${P}-ach-sec :is(.section-subtitle,.banner-pill-row){display:none!important;}
+body.${P}-pvp .${P}-ach-sec .section-header{align-items:center!important;margin:0!important;}
+body.${P}-pvp .${P}-ach-sec{padding:10px 16px!important;}
+.${P}-ach{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:4px;font-size:13px;line-height:1.35;color:#9fb0c8;}
+.${P}-ach b{color:#4ade80;}
+body.${P}-pvp .${P}-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;order:1;margin:0 0 14px;}
+body.${P}-pvp .${P}-tool{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;min-height:74px;padding:8px 10px;border:1px solid rgba(148,163,184,.35);border-radius:12px;background:#16213a;color:#fff;font:400 13px/1.25 Arial,sans-serif;font-family:inherit;text-align:left;cursor:pointer;touch-action:manipulation;}
+.${P}-tool small{font-size:11px;line-height:1.3;color:#9fb0c8;}
+body.${P}-pvp .grid.${P}-lay{display:block!important;}
+body.${P}-pvp .${P}-lay > .grid-col--main{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;column-gap:14px;align-items:start;}
+body.${P}-pvp .${P}-lay > .grid-col--main > .section--party-ladder{grid-column:2;grid-row:1/span 2;}
+body.${P}-pvp .${P}-lay > .grid-col--main > :not(.section--party-ladder,.${P}-tools,.${P}-tucked){grid-column:1;}
+body.${P}-pvp .${P}-lay > .grid-col--main > .${P}-tools{grid-column:1;}
+body.${P}-pvp .${P}-lay > .grid-col--main > .section--party-management{grid-column:1/-1;}
+body.${P}-pvp .${P}-lay .party-card{grid-template-columns:84px minmax(0,1fr)!important;padding:10px!important;}
+body.${P}-pvp .${P}-lay .party-card .button-row{gap:8px!important;}
+body.${P}-pvp .${P}-lay .party-card .button-row :is(a,button){padding:8px 12px!important;font-size:12px!important;letter-spacing:.02em!important;}
+body.${P}-pvp .${P}-lay .party-card-image{width:84px!important;height:84px!important;}
+/* Shop: name, then price and what is left on one line. */
+body.${P}-pvp .${P}-shop{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;}
+body.${P}-pvp .${P}-shop > *{grid-column:1/-1;}
+body.${P}-pvp .${P}-shop > :is(.section-banner),body.${P}-pvp .${P}-shop .section-subtitle{display:none!important;}
+body.${P}-pvp .${P}-shop > .section-header{grid-column:1;margin:0!important;}
+body.${P}-pvp .${P}-shop > .section-stat-row{grid-column:2;margin:0!important;}
+body.${P}-pvp .${P}-shop .shop-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))!important;gap:6px!important;margin:0!important;}
+body.${P}-pvp .${P}-shop .shop-card{grid-template-columns:40px minmax(0,1fr)!important;height:auto!important;padding:6px 8px!important;border-radius:10px!important;}
+body.${P}-pvp .${P}-shop :is(.shop-thumb-wrap,.shop-thumb){width:40px!important;height:40px!important;}
+body.${P}-pvp .${P}-shop .shop-main{display:block!important;padding-right:122px;}
+body.${P}-pvp .${P}-shop .shop-buy-row > input{width:42px!important;padding:2px 0 2px 6px!important;}
+body.${P}-pvp .${P}-shop .shop-buy-row > button{width:48px!important;}
+body.${P}-pvp .${P}-shop .shop-info-btn{right:104px!important;}
+body.${P}-pvp .${P}-shop .shop-name{min-height:0!important;}
+body.${P}-pvp .${P}-shop :is(.shop-price-line,.shop-stock-line){display:inline!important;font-size:12px!important;line-height:1.35!important;}
+body.${P}-pvp .${P}-shop .shop-price-line::after{content:" · ";color:#9fb0c8;}
+body.${P}-pvp .${P}-shop .shop-main > .shop-buy-row{position:absolute;width:94px!important;right:8px;top:50%;transform:translateY(-50%);margin:0!important;}
+/* Results */
 body.${P}-pvp .leader-card:is(.${P}-won,.${P}-lost,.${P}-live){border-left-width:4px!important;}
 body.${P}-pvp .leader-card.${P}-won{border-left-color:#4ade80!important;background:rgba(34,197,94,.10)!important;}
 body.${P}-pvp .leader-card.${P}-lost{border-left-color:#f87171!important;background:rgba(239,68,68,.10)!important;}
@@ -518,18 +564,93 @@ body.${P}-pvp .leader-card.${P}-lost .${P}-result{color:#f87171;font-weight:700;
 body.${P}-pvp .leader-card.${P}-live .${P}-result{color:#fbbf24;font-weight:700;}
 body.${P}-pvp .leader-card:is(.${P}-won,.${P}-lost,.${P}-live) > .leader-left{flex:1 1 auto;min-width:0;}
 body.${P}-pvp .leader-card > .${P}-view{flex:none;white-space:nowrap;text-decoration:none;padding:7px 14px!important;font-size:12px!important;}
-html:has(dialog.${P}-recent[open]){overflow:hidden;}
-dialog.${P}-recent{box-sizing:border-box;width:min(680px,calc(100vw - 16px));max-width:none;max-height:min(86vh,900px);margin:auto;padding:0;border:1px solid rgba(148,163,184,.4);border-radius:14px;background:#0b1326;color:#e5edf7;overflow:hidden;}
-@supports (height:100dvh){dialog.${P}-recent{max-height:min(88dvh,900px);}}
-dialog.${P}-recent[open]{display:flex;flex-direction:column;}
-dialog.${P}-recent::backdrop{background:rgba(2,6,15,.72);}
-.${P}-recent-head{flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid rgba(148,163,184,.25);}
-.${P}-recent-head button{min-height:40px;padding:0 14px;border:1px solid rgba(148,163,184,.35);border-radius:10px;background:#16213a;color:#e5edf7;font:700 13px/1 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation;}
-.${P}-recent-head button[aria-pressed="true"]{background:#c9a24a;border-color:#c9a24a;color:#14162a;}
-.${P}-recent-head .${P}-recent-x{margin-left:auto;min-width:44px;padding:0;font-size:16px;}
-.${P}-recent-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 10px 12px;}
-.${P}-recent-body .leaderboard-list{gap:6px!important;margin:0!important;}
-.${P}-recent-body .leader-card{padding:6px 10px!important;}
+/* The window. The match number is in the link. */
+.${P}-box .leader-card:has(> .${P}-view) > .info-pill{display:none!important;}
+html:has(dialog.${P}-box[open]){overflow:hidden;}
+dialog.${P}-box{box-sizing:border-box;width:min(1120px,calc(100vw - 16px));max-width:none;max-height:90vh;margin:auto;padding:0;border:1px solid rgba(148,163,184,.4);border-radius:14px;background:#0b1326;color:#e5edf7;overflow:hidden;}
+dialog.${P}-box-one{width:min(560px,calc(100vw - 16px));}
+@supports (height:100dvh){dialog.${P}-box{max-height:92dvh;}}
+dialog.${P}-box[open]{display:flex;flex-direction:column;}
+dialog.${P}-box::backdrop{background:rgba(2,6,15,.76);}
+.${P}-box-head{flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px 8px 14px;border-bottom:1px solid rgba(148,163,184,.25);}
+.${P}-box-head strong{margin-right:auto;font-size:15px;}
+.${P}-box-head button{min-height:40px;padding:0 14px;border:1px solid rgba(148,163,184,.35);border-radius:10px;background:#16213a;color:#e5edf7;font:700 13px/1 Arial,sans-serif;font-family:inherit;cursor:pointer;touch-action:manipulation;}
+.${P}-box-head button[aria-pressed]{display:none;}
+.${P}-box-head button[aria-pressed="true"]{background:#c9a24a;border-color:#c9a24a;color:#14162a;}
+.${P}-box-head .${P}-box-x{min-width:44px;padding:0;font-size:16px;}
+.${P}-box-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:start;gap:12px;padding:8px 12px 12px;}
+.${P}-box-label{margin:0 0 6px;font-weight:700;color:#ffd76a;}
+.${P}-box-body :is(.leaderboard-list,.form-block){gap:5px!important;margin:0!important;}
+.${P}-box-body .leader-card{padding:5px 10px!important;}
+.${P}-box-body .leader-avatar{width:36px!important;height:36px!important;}
+.${P}-box-body .leader-meta-line{margin:0!important;font-size:12px!important;line-height:1.4!important;}
+.${P}-box-body > div > .section{margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;}
+.${P}-box-body > div > .section > :is(.section-banner,.section-header){display:none!important;}
+.${P}-box-body .member-card{padding:6px 10px!important;}
+.${P}-box-body .member-list{gap:5px!important;}
+/* PvP match, Party (0.2.8): the game's arrangement and formation, about 95px per fighter instead of 340px. */
+body.${P}-pvpb.party-battle{--fs:11px;--pic:44px;}
+body.${P}-pvpb.party-battle .wrap{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"hero hero" "control control" "ally enemy" "logs logs"!important;gap:10px!important;}
+body.${P}-pvpb.party-battle .wrap > .topbar{grid-area:hero;margin:0!important;padding:8px 14px!important;}
+body.${P}-pvpb.party-battle .wrap > .topbar .sub{display:none!important;}
+body.${P}-pvpb.party-battle .wrap > .topbar .pill{padding:4px 12px!important;}
+body.${P}-pvpb.party-battle #battleControlCard{grid-area:control;margin:0!important;}
+body.${P}-pvpb.party-battle #topTeamCard{grid-area:enemy;}
+body.${P}-pvpb.party-battle #bottomTeamCard{grid-area:ally;}
+body.${P}-pvpb.party-battle #battleLogCard{grid-area:logs;margin:0!important;}
+body.${P}-pvpb.party-battle :is(#battleControlCard,#battleLogCard) > .card-h{min-height:0!important;padding:6px 14px!important;}
+body.${P}-pvpb.party-battle #battleControlCard > .card-b{gap:6px!important;padding:8px 14px!important;}
+body.${P}-pvpb.party-battle .actionRow{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:14px!important;}
+body.${P}-pvpb.party-battle .turnBox{flex:1 1 auto!important;min-width:0!important;}
+body.${P}-pvpb.party-battle .turnBox .turnLbl,body.${P}-pvpb.party-battle .combatTokenPanel > .lbl{display:none!important;}
+body.${P}-pvpb.party-battle .timer{flex:none;min-height:0!important;padding:8px 16px!important;}
+body.${P}-pvpb.party-battle .combatTokenPanel{flex:none;display:flex!important;flex-direction:row!important;align-items:center!important;gap:12px!important;min-width:0!important;padding:5px 14px!important;}
+body.${P}-pvpb.party-battle .tokenValueWrap{gap:7px!important;margin:0!important;}
+body.${P}-pvpb.party-battle .tokenValueWrap::after{content:"tokens";font-size:12px;color:rgba(224,242,255,.6);}
+body.${P}-pvpb.party-battle .tokenOrb{width:20px!important;height:20px!important;}
+body.${P}-pvpb.party-battle .combatTokenPanel :is(.val,#myTokens){font-size:20px!important;line-height:1.1!important;}
+body.${P}-pvpb.party-battle #noteText{min-height:0!important;margin:0!important;}
+body.${P}-pvpb.party-battle .ctrlRow{margin:0!important;gap:8px!important;}
+body.${P}-pvpb.party-battle :is(#topTeamCard,#bottomTeamCard){position:relative;height:auto!important;min-height:0!important;margin:0!important;min-width:0!important;border-top:2px solid #60a5fa!important;}
+body.${P}-pvpb.party-battle:not(.${P}-def) #topTeamCard,body.${P}-pvpb.party-battle.${P}-def #bottomTeamCard{border-top-color:#f87171!important;}
+body.${P}-pvpb.party-battle :is(#topTeamCard,#bottomTeamCard) > .card-b{padding:6px!important;}
+body.${P}-pvpb.party-battle .formation{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:auto!important;gap:5px!important;padding:0!important;max-width:none!important;}
+/* The formation's empty corner holds the team's title. */
+body.${P}-pvpb.party-battle :is(#topTeamCard,#bottomTeamCard):has(.formation > .spacer:first-child) > .card-h{position:absolute;z-index:2;top:6px;left:6px;width:calc((100% - 22px) / 3);display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:4px!important;min-height:0!important;padding:4px!important;border:0!important;background:none!important;box-sizing:border-box;pointer-events:none;}
+body.${P}-pvpb.party-battle :is(#topTeamCard,#bottomTeamCard) .card-title{font-size:var(--fs)!important;line-height:1.25!important;letter-spacing:.03em!important;}
+body.${P}-pvpb.party-battle :is(#topTeamCard,#bottomTeamCard) .card-h .badge{padding:2px 7px!important;font-size:var(--fs)!important;line-height:1.3!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;}
+body.${P}-pvpb.party-battle .formation .pSlot{display:grid!important;grid-template-columns:var(--pic) minmax(0,1fr) auto!important;grid-template-areas:"pic name state" "pic hp hp" "pic adv adv" "tok hint foot"!important;column-gap:7px!important;row-gap:2px!important;align-items:center!important;align-content:start!important;height:auto!important;min-height:0!important;padding:6px 8px!important;border-radius:10px!important;box-sizing:border-box!important;}
+body.${P}-pvpb.party-battle .formation .pSlot > .emptyResource{display:none!important;}
+body.${P}-pvpb.party-battle .formation .pfp{grid-area:pic;align-self:start;width:var(--pic)!important;height:var(--pic)!important;margin:0!important;}
+body.${P}-pvpb.party-battle .formation .uname{grid-area:name;display:block!important;min-height:0!important;font-size:calc(var(--fs) + 1px)!important;line-height:1.3!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis;}
+body.${P}-pvpb.party-battle .formation .fighterMeta{grid-area:state;width:auto!important;min-height:0!important;}
+body.${P}-pvpb.party-battle .formation .hpWrap{grid-area:hp;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:baseline;}
+body.${P}-pvpb.party-battle .formation .hpText{display:contents!important;}
+body.${P}-pvpb.party-battle .formation .hpText > :first-child{display:none!important;}
+body.${P}-pvpb.party-battle .formation .hpText > :last-child{grid-area:1/2;font-size:var(--fs);font-weight:800;color:#c9d3e6;}
+body.${P}-pvpb.party-battle .formation .hpAmount{grid-area:1/1;justify-content:flex-start!important;flex-wrap:nowrap!important;margin:0!important;font-size:var(--fs)!important;line-height:1.3;white-space:nowrap;overflow:hidden;}
+body.${P}-pvpb.party-battle .formation .hpBar{grid-area:2/1/auto/3;height:6px!important;margin:1px 0 0!important;}
+body.${P}-pvpb.party-battle .formation .advUnit{grid-area:adv;display:block!important;min-height:0!important;}
+body.${P}-pvpb.party-battle .formation :is(.resourceCaption,.advChip){font-size:var(--fs)!important;line-height:1.3!important;}
+body.${P}-pvpb.party-battle .formation .advMeter{height:3px!important;margin:1px 0 0!important;}
+body.${P}-pvpb.party-battle .formation .fighterEffectHint{grid-area:hint;display:block!important;min-height:0!important;font-size:var(--fs)!important;line-height:1.3!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis;}
+body.${P}-pvpb.party-battle .formation .fighterFooter{display:contents!important;}
+body.${P}-pvpb.party-battle .formation .fighterFooter .tokChip{grid-area:tok;font-size:calc(var(--fs) + 1px)!important;line-height:1.1!important;white-space:nowrap;}
+body.${P}-pvpb.party-battle .formation .fighterFooter .effectBtn{grid-area:foot;width:auto!important;margin:0!important;border-radius:8px!important;white-space:nowrap!important;}
+/* The result, seen from your side (the game's badge says "Allied victory" for the attackers, also when they beat you). */
+body.${P}-pvpb.party-battle.${P}-win #noteText{color:#4ade80!important;font-weight:700;}
+body.${P}-pvpb.party-battle.${P}-loss #noteText{color:#f87171!important;font-weight:700;}
+/* "ALLY" / "ENEMY" / "DOWN" go: the team's colour, title and the dimmed card say it; "TURN" and "TARGET" stay. */
+body.${P}-pvpb.party-battle .formation .pSlot:not(.turn,.targeted) .fighterState{display:none!important;}
+body.${P}-pvpb.party-battle .formation .hpWrap{column-gap:4px;}
+body.${P}-pvpb.party-battle .formation .fighterFooter small{display:block!important;font-size:9px!important;}
+body.${P}-pvpb.party-battle .formation .fighterFooter .effectBtn{height:26px!important;min-height:0!important;padding:0 10px!important;font-size:10.5px!important;}
+@media (max-width:1300px){
+body.${P}-pvpb.party-battle .formation .pSlot{grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-areas:"name name state" "hp hp hp" "adv adv adv" "tok hint foot"!important;}
+body.${P}-pvpb.party-battle .formation :is(.pfp,.numtag,.fighterEffectHint){display:none!important;}
+body.${P}-pvpb.party-battle .formation .pSlot:not(.turn,.targeted) .uname{grid-column:1/-1!important;}
+body.${P}-pvpb.party-battle .formation .fighterFooter .effectBtn{padding:0 6px!important;font-size:10px!important;}
+}
 /* Battle log (pvp_battle.php): whole sentences, each side in its colour, a line between turns, the time without the date. */
 body.${P}-pvpb .logLine{align-items:flex-start!important;border-radius:0!important;border-bottom:0!important;border-left:3px solid transparent;transform:none!important;}
 body.${P}-pvpb .logLine.${P}-ally{border-left-color:#60a5fa;background:rgba(59,130,246,.10);}
@@ -1765,16 +1886,12 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
     // The same code in the Mobile Interface and Desktop Compact. No requests: the lists are already on the page, "View battle"
     // is a plain link to the game's own match page.
     const RESULT = /^(You(?:r party)? (?:attacked|defended) - )(Won|Lost|In Progress)\b(.*)$/i;
-    let recentDlg = null;
-    function recentLists() {
-        return $$('.section').map(sec => {
-            const kind = (clean($('.section-title', sec)?.textContent).match(/^Recent (Solo|Party) Battles$/i) || [])[1];
-            return kind && { kind, sec };
-        }).filter(Boolean);
+    let box = null;
+    const recentLists = () => ['Solo', 'Party'].map(kind => ({ kind, sec: pvpSection(`Recent ${kind} Battles`) })).filter(l => l.sec);
+    function pvpSection(title) {
+        return $$('.page-inner .section').find(sec => clean($('.section-title', sec)?.textContent).toLowerCase() === title.toLowerCase());
     }
-    function addRecent() {
-        const lists = recentLists(), before = $('.panel--banner') || $('.page-inner > .banner');
-        if (!lists.length || !before || $(`.${P}-recent-row`)) return;
+    function markResults(lists) {
         for (const { sec } of lists) for (const card of $$('.leader-card', sec)) {
             const line = $$('.leader-meta-line', card).find(n => RESULT.test(clean(n.textContent)));
             if (!line) continue;
@@ -1789,53 +1906,139 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
             a.title = `Match #${id}`;
             pill.after(a);
         }
-        const row = el('div', `${P}-recent-row`), btn = el('button', `${P}-recent-btn`, '⚔️ Recent battles');
-        btn.type = 'button';
-        // The latest ten solo results, newest first.
-        const solo = lists.find(l => /solo/i.test(l.kind)), score = el('span', `${P}-score`);
-        for (const card of solo ? $$('.leader-card', solo.sec).slice(0, 10) : []) {
-            const r = ['won', 'lost', 'live'].find(c => card.classList.contains(`${P}-${c}`));
-            if (r) score.append(el('i', `${P}-${r}`, { won: 'W', lost: 'L', live: '…' }[r]));
-        }
-        if (score.children.length) { btn.append(score); score.title = 'Latest solo matches, newest first'; }
-        btn.addEventListener('click', openRecent);
-        row.append(btn);
-        before.before(row);
     }
-    // Built when opened and removed when closed: other scripts look for the game's "Continue" link and must find only the game's.
-    function openRecent() {
+    const tuck = sec => sec.classList.add(`${P}-tucked`);
+    // The season page (owner, 12/30): achievements in one line, recent battles, both ladders, three buttons for the long
+    // sections, the shop. The game's sections stay where they are in the page (hidden) and are lent to the window while it is open.
+    function addPvp() {
+        const grid = $('.page-inner > .grid');
+        if (!grid || $(`.${P}-pvp-new`)) return;
         const lists = recentLists();
-        if (!lists.length || recentDlg) return;
-        const dlg = recentDlg = el('dialog', `${P}-recent`), head = el('div', `${P}-recent-head`), body = el('div', `${P}-recent-body`);
-        dlg.setAttribute('aria-label', 'Recent battles');
-        const show = kind => {
-            const { sec } = lists.find(l => l.kind === kind) || lists[0], list = $('.leaderboard-list', sec);
-            body.replaceChildren(list && $('.leader-card', list) ? list.cloneNode(true) : el('p', '', 'No battles yet this season.'));
-            body.scrollTop = 0;
-            for (const b of $$('button[aria-pressed]', head)) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
-        };
-        for (const { kind } of lists) {
-            const b = el('button', '', `${kind} battles`);
-            b.type = 'button'; b.dataset.kind = kind; b.setAttribute('aria-pressed', 'false');
-            b.addEventListener('click', () => show(kind));
-            head.append(b);
+        markResults(lists);
+        if (lists.length) {
+            const row = el('div', `${P}-recent-row ${P}-pvp-new`), btn = el('button', `${P}-recent-btn`), scores = el('span', `${P}-scores`);
+            btn.type = 'button';
+            for (const { kind, sec } of lists) {
+                const score = el('span', `${P}-score`);
+                score.title = `Latest ${kind.toLowerCase()} matches, newest first`;
+                score.append(el('b', '', kind));
+                for (const card of $$('.leader-card', sec).slice(0, 10)) {
+                    const r = ['won', 'lost', 'live'].find(c => card.classList.contains(`${P}-${c}`));
+                    if (r) score.append(el('i', `${P}-${r}`, { won: 'W', lost: 'L', live: '…' }[r]));
+                }
+                if (score.children.length === 1) score.append(el('small', '', 'none yet'));
+                scores.append(score);
+                tuck(sec);
+            }
+            btn.append(el('strong', '', '⚔️ Recent battles'), scores);
+            btn.addEventListener('click', () => openBox('Recent battles', recentLists().map(l => ({ label: l.kind, node: $('.leaderboard-list', l.sec) })), 'recent'));
+            row.append(btn);
+            grid.before(row);
         }
-        const x = el('button', `${P}-recent-x`, '✕');
-        x.type = 'button'; x.setAttribute('aria-label', 'Close recent battles');
-        x.addEventListener('click', () => dlg.close());
+        addAchievementLine();
+        // Buttons for the long sections, after the Solo Ladder.
+        const solo = pvpSection('Solo Ladder'), tools = el('div', `${P}-tools ${P}-pvp-new`);
+        const tool = (icon, name, info, open) => {
+            const b = el('button', `${P}-tool`);
+            b.type = 'button';
+            b.append(el('strong', '', `${icon} ${name}`), el('small', '', info));
+            b.addEventListener('click', open);
+            tools.append(b);
+        };
+        const pill = (sec, name) => clean($$('.info-pill', sec || el('i')).find(n => clean($('strong', n)?.textContent).replace(/:$/, '').toLowerCase() === name)?.querySelector('span')?.textContent);
+        const pattern = solo && pvpSection('Attack Pattern'), forms = pattern ? $$('.pattern-mode-card', pattern) : [];
+        if (forms.length) {
+            const slot = f => (clean($('.strategy-tabs .is-active', f)?.textContent).match(/\d+/) || ['?'])[0], kind = f => /party/i.test(f.id) ? 'Party' : 'Solo';
+            tool('🎯', 'Attack patterns', forms.map(f => `${kind(f)}: strategy ${slot(f)}`).join(' · '),
+                () => openBox('Attack patterns', forms.map(f => ({ label: kind(f), node: f })), 'tabs'));
+            tuck(pattern);
+        }
+        const boards = !solo ? [] : ['Solo', 'Party'].map(kind => ({ label: kind, sec: pvpSection(`${kind} Leaderboard`), rank: pill(pvpSection(`${kind} Ladder`), 'leaderboard') })).filter(b => b.sec);
+        if (boards.length) {
+            tool('🏆', 'Leaderboards', boards.map(b => `${b.label}${b.rank ? ` ${b.rank}` : ''}`).join(' · '),
+                () => openBox('Leaderboards', boards.map(b => ({ label: b.label, node: $('.leaderboard-list', b.sec) || $('.empty-message, .empty', b.sec) })), 'tabs'));
+            boards.forEach(b => tuck(b.sec));
+        }
+        // Only a plain member list with links goes behind a button. With forms or buttons in it (leader, no party) the section stays:
+        // the game's own confirmations open under a window like ours.
+        const party = solo && pvpSection('Party Management');
+        if (party && $('.member-card', party) && !$(`form, button:not([class*="${P}-"])`, party)) {
+            const n = $$('.member-card', party).length;
+            tool('👥', 'Party members', `${n} member${n === 1 ? '' : 's'}, invitations`, () => openBox('Party members', [{ label: '', node: party }], 'one'));
+            tuck(party);
+        }
+        if (tools.children.length) solo.after(tools);
+        const shop = pvpSection('Season Shop');
+        if (solo && shop) { grid.classList.add(`${P}-lay`); shop.classList.add(`${P}-shop`); }
+    }
+    // Lifetime achievements pay out: say what is ready and what is closest, from the game's own (hidden) achievements window.
+    function addAchievementLine() {
+        const sec = pvpSection('Lifetime PvP Achievements'), cards = $$('#achievementModal .achievement-card');
+        if (!sec || !cards.length || !$('#openAchievementsBtn', sec)) return;
+        const reward = c => clean($('.achievement-reward-note', c)?.textContent);
+        const ready = cards.filter(c => $('.js-achievement-claim-form', c)), gold = ready.map(c => (reward(c).match(/^([\d,]+) Gold$/i) || [])[1]);
+        const next = cards.filter(c => !ready.includes(c)).map(c => ({ c, pct: parseInt(clean($('.achievement-progress-line span:last-child', c)?.textContent), 10) || 0 }))
+            .filter(x => x.pct > 0 && x.pct < 100).sort((a, b) => b.pct - a.pct)[0];
+        const line = el('div', `${P}-ach ${P}-pvp-new`);
+        if (ready.length) line.append(el('b', '', `${ready.length} ready to claim${gold.every(Boolean) ? `: ${gold.reduce((n, g) => n + digits(g), 0).toLocaleString('en-US')} Gold` : ''}`));
+        if (next) line.append(el('span', '', `Next: ${clean($('.achievement-title', next.c)?.textContent)}, ${next.pct}%`));
+        if (!line.children.length) line.append(el('span', '', 'Nothing to claim right now'));
+        sec.classList.add(`${P}-ach-sec`);
+        $('.section-title', sec).after(line);
+    }
+    // A window over the dimmed page. parts: [{ label, node }]; the game's own nodes move in and go back to their place on closing,
+    // so their buttons, unsaved edits and other scripts keep working. kind: 'recent' = both lists always side by side,
+    // 'tabs' = side by side, on narrow phones one at a time, 'one' = a single part.
+    function openBox(title, parts, kind) {
+        if (box) return;
+        parts = parts.filter(p => p.node || kind === 'recent');
+        if (!parts.length) return;
+        const dlg = el('dialog', `${P}-box ${P}-box-${kind}`), head = el('div', `${P}-box-head`), body = el('div', `${P}-box-body`), homes = [];
+        dlg.setAttribute('aria-label', title);
+        head.append(el('strong', '', title));
+        const show = i => {
+            $$(`.${P}-box-part`, body).forEach((n, j) => n.classList.toggle(`${P}-on`, i === j));
+            $$('button[aria-pressed]', head).forEach((n, j) => n.setAttribute('aria-pressed', String(i === j)));
+            body.scrollTop = 0;
+        };
+        parts.forEach(({ label, node }, i) => {
+            const part = el('div', `${P}-box-part`);
+            if (label) part.append(el('div', `${P}-box-label`, label));
+            if (node) { const home = document.createComment(''); node.before(home); homes.push([home, node]); part.append(node); }
+            else part.append(el('p', '', 'No battles yet this season.'));
+            body.append(part);
+            if (kind !== 'tabs' || parts.length < 2) return;
+            const b = el('button', '', label);
+            b.type = 'button'; b.addEventListener('click', () => show(i));
+            b.setAttribute('aria-pressed', 'false');
+            head.append(b);
+        });
+        const x = el('button', `${P}-box-x`, '✕');       // not "Close": the SkillPlayer presses buttons with that name
+        x.type = 'button'; x.setAttribute('aria-label', `Close ${title.toLowerCase()}`);
+        x.addEventListener('click', closeBox);
         head.append(x);
         dlg.append(head, body);
-        dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-        dlg.addEventListener('close', () => { dlg.remove(); if (recentDlg === dlg) recentDlg = null; });
+        let down = null;                                    // a drag that starts inside (selecting a number) doesn't close it
+        dlg.addEventListener('pointerdown', e => { down = e.target; });
+        dlg.addEventListener('click', e => { if (e.target === dlg && down === dlg) closeBox(); });
+        dlg.addEventListener('close', closeBox);
         document.body.append(dlg);
-        show(lists[0].kind);
+        box = { dlg, homes };
+        show(0);
         dlg.showModal();
     }
-    function removeRecent() {
-        recentDlg?.close(); recentDlg?.remove(); recentDlg = null;
-        $$(`.${P}-recent-row, .${P}-view`).forEach(n => n.remove());
+    function closeBox() {
+        if (!box) return;
+        const { dlg, homes } = box;
+        box = null;
+        for (const [home, node] of homes) home.replaceWith(node);
+        dlg.remove();
+    }
+    function removePvp() {
+        closeBox();
+        $$(`.${P}-pvp-new, .${P}-view`).forEach(n => n.remove());
         $$(`[data-${P}-line]`).forEach(n => { n.textContent = n.dataset.vdcLine; n.removeAttribute(`data-${P}-line`); });
-        for (const c of ['won', 'lost', 'live']) $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
+        for (const c of ['won', 'lost', 'live', 'tucked', 'lay', 'shop', 'ach-sec']) $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
     }
 
     // Battle log: only classes on the game's lines (their text stays as it is: the SkillPlayer and the game's own details read it).
@@ -1843,8 +2046,10 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
     function markLog() {
         const box = $('#logBox');
         if (!box) return;
+        // The game calls the attackers "ally", also when you are the one defending: your own team is always the blue one.
+        const own = document.body.classList.contains(`${P}-def`) ? 'enemy' : 'ally';
         const names = ['ally', 'enemy'].flatMap(side => $$(`#${side}Formation .pSlot`)
-            .map(n => [clean(n.dataset.username || $('.uname', n)?.textContent), side])).filter(n => n[0]).sort((a, b) => b[0].length - a[0].length);
+            .map(n => [clean(n.dataset.username || $('.uname', n)?.textContent), side === own ? 'ally' : 'enemy'])).filter(n => n[0]).sort((a, b) => b[0].length - a[0].length);
         const ranges = [];
         for (const line of $$('.logLine', box)) {
             const node = $('.logText', line), text = clean(node?.textContent);
@@ -1869,6 +2074,9 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
     function markEnded() {
         const ended = /victory|ended/i.test($('#matchStatusBadge')?.textContent || '');
         document.body.classList.toggle(`${P}-ended`, ended);
+        const note = ended ? clean($('#noteText')?.textContent) : '';
+        document.body.classList.toggle(`${P}-win`, /^your (side|team) won/i.test(note));
+        document.body.classList.toggle(`${P}-loss`, /^the opposing (side|team) won/i.test(note));
         // Opened with "View battle": the page has its full length only now, so go to the log once more.
         if (ended && logJump) { logJump = false; if (window.scrollY < 2000) $('#battleLogCard')?.scrollIntoView({ block: 'start' }); }
     }
@@ -1876,6 +2084,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         const box = $('#logBox'), badge = $('#matchStatusBadge');
         if (!box || logObs) return;
         logJump = location.hash === '#battleLogCard';
+        document.body.classList.toggle(`${P}-def`, /^your\b/i.test(clean($('#topTeamCard .card-title')?.textContent)));
         logObs = new MutationObserver(() => { markLog(); markEnded(); });
         logObs.observe(box, { childList: true });
         if (badge) logObs.observe(badge, { childList: true, characterData: true, subtree: true });
@@ -1886,7 +2095,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         if (!logObs) return;
         logObs.disconnect(); logObs = null;
         window.CSS?.highlights?.delete(`${P}-dmg`);
-        document.body.classList.remove(`${P}-ended`);
+        document.body.classList.remove(...['ended', 'win', 'loss', 'def'].map(c => `${P}-${c}`));
         for (const line of $$(`[data-${P}-log]`)) {
             line.removeAttribute(`data-${P}-log`);
             line.classList.remove(...['ally', 'enemy', 'turn', 'key'].map(c => `${P}-${c}`));
@@ -1904,7 +2113,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         if (PAGE === 'guild_dash') markOpenDungeons();
         if (PAGE === 'merchant') addMaxButtons();
         if (PAGE === 'olympus') enableDamonMax();
-        if (PAGE === 'pvp') addRecent();
+        if (PAGE === 'pvp') addPvp();
         if (PAGE === 'pvp_battle') enableLog();
         enableXp();
     }
@@ -1912,7 +2121,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
     function unmark() {
         marked = false;
         disableDamonMax();
-        removeRecent();
+        removePvp();
         disableLog();
         disableXp();
         $$(`.${P}-iname, .${P}-max`).forEach(n => n.remove());
