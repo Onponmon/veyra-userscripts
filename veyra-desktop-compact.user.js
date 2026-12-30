@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Desktop Compact
 // @namespace    veyra-local-tools
-// @version      0.2.8
+// @version      0.2.9
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @author       Onponmon
@@ -15,6 +15,9 @@
 // @noframes
 // ==/UserScript==
 /*
+ * 0.2.9 (2026-12-30, owner request) PvP season shop: the shopkeeper as a wide banner and five large cards per row
+ *   instead of slim rows. Party members before Leaderboards. Party Management and Party Invitations pages compact;
+ *   long names stay in their formation slot, no empty box for a party picture that doesn't load.
  * 0.2.8 (2026-12-30, owner request) party PvP match compact: fighters about a quarter of their height, the formation
  *   keeps its shape, the team's name sits in its empty corner. Your own team is always blue and the other red, on the
  *   cards and in the log (the game calls the attackers "ally", so the log had it the wrong way round when you defended,
@@ -52,7 +55,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.2.8';
+    const VERSION = '0.2.9';
     const P = 'vdc';
     const DESKTOP = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
 
@@ -98,7 +101,7 @@
     const LAYOUT = new Map(Object.entries({
         game_dash: 'dash', battle: 'battle', collections: 'cards', achievements: 'cards',
         creative_contest: 'contest', olympus: 'oly', inventory: 'items inv', pets: 'items petp', blacksmith: 'smith', merchant: 'shop',
-        power_crystals: 'crys', pvp: 'pvp', pvp_battle: 'pvpb', adventurers_guild: 'hub adv', battle_pass: 'bp', player: 'prof', guild_join_create: 'gdir',
+        power_crystals: 'crys', pvp: 'pvp', pvp_battle: 'pvpb', pvp_party: 'pty', pvp_party_invitations: 'pty', adventurers_guild: 'hub adv', battle_pass: 'bp', player: 'prof', guild_join_create: 'gdir',
         black_merchant: 'bmer', legendary_forge: 'forge', legendary_decraft: 'decr', relics: 'relic', weekly_deals: 'deal', world_map: 'map',
         event_page: 'evt', event_hunt: 'hunt', guild_dungeon: 'gd-hall', guild_dungeon_location: 'gd-floor', guild_dash: 'gd-guild' })).get(PAGE);
     if (!LAYOUT) return;
@@ -493,20 +496,6 @@ body.${P}-pvp .banner-img{object-position:50% 18%!important;}
 body.${P}-pvp .section-banner{height:120px!important;}
 body.${P}-pvp .section-banner-img{object-position:50% 0!important;}
 body.${P}-pvp .section-banner-img[src*="team_management"]{object-position:50% 66%!important;}
-body.${P}-pvp .shop-buy-row .action-btn{font-size:12px!important;letter-spacing:.02em!important;}
-body.${P}-pvp .shop-list{grid-template-columns:minmax(0,1fr)!important;gap:6px!important;}
-body.${P}-pvp .shop-card{display:grid!important;grid-template-columns:44px minmax(0,1fr)!important;align-items:center;gap:10px!important;padding:6px 8px!important;}
-body.${P}-pvp :is(.shop-thumb-wrap,.shop-thumb){width:44px!important;height:44px!important;min-height:0!important;margin:0!important;}
-body.${P}-pvp .shop-main{display:grid!important;grid-template-columns:minmax(0,1fr) 26px auto!important;align-items:center;gap:0 8px!important;min-width:0;}
-body.${P}-pvp .shop-main > *{grid-column:1;margin:0!important;min-height:0!important;text-align:left!important;}
-body.${P}-pvp .shop-name{font-size:14px!important;line-height:1.25!important;height:auto!important;}
-body.${P}-pvp .shop-card{position:relative;}
-body.${P}-pvp .shop-thumb-wrap{position:static!important;}
-body.${P}-pvp .shop-info-btn{position:absolute!important;top:50%!important;right:122px!important;bottom:auto!important;left:auto!important;margin-top:-13px!important;}
-body.${P}-pvp .shop-main > .shop-buy-row{grid-column:3;grid-row:1/span 3;width:106px!important;display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-end;gap:4px!important;}
-body.${P}-pvp .shop-buy-row > *{flex:0 0 auto!important;min-width:0!important;box-sizing:border-box;}
-body.${P}-pvp .shop-buy-row > input{width:46px!important;height:34px!important;padding:2px 6px!important;}
-body.${P}-pvp .shop-buy-row > button{width:56px!important;height:34px!important;padding:2px!important;}
 /* Season page (pvp.php): achievements in one line, recent battles, ladders, buttons, shop; the long sections open in a window. */
 body.${P}-pvp .grid .${P}-tucked{display:none!important;}
 body.${P}-pvp .${P}-recent-row{margin:0 0 14px;}
@@ -537,28 +526,12 @@ body.${P}-pvp .${P}-lay .party-card{grid-template-columns:84px minmax(0,1fr)!imp
 body.${P}-pvp .${P}-lay .party-card .button-row{gap:8px!important;}
 body.${P}-pvp .${P}-lay .party-card .button-row :is(a,button){padding:8px 12px!important;font-size:12px!important;letter-spacing:.02em!important;}
 body.${P}-pvp .${P}-lay .party-card-image{width:84px!important;height:84px!important;}
-/* Shop: name, then price and what is left on one line. */
-body.${P}-pvp .${P}-shop{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;}
-body.${P}-pvp .${P}-shop > *{grid-column:1/-1;}
-body.${P}-pvp .${P}-shop > :is(.section-banner),body.${P}-pvp .${P}-shop .section-subtitle{display:none!important;}
-body.${P}-pvp .${P}-shop > .section-header{grid-column:1;margin:0!important;}
-body.${P}-pvp .${P}-shop > .section-stat-row{grid-column:2;margin:0!important;}
-body.${P}-pvp .${P}-shop .shop-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))!important;gap:6px!important;margin:0!important;}
-body.${P}-pvp .${P}-shop .shop-card{grid-template-columns:40px minmax(0,1fr)!important;height:auto!important;padding:6px 8px!important;border-radius:10px!important;}
-body.${P}-pvp .${P}-shop :is(.shop-thumb-wrap,.shop-thumb){width:40px!important;height:40px!important;}
-body.${P}-pvp .${P}-shop .shop-main{display:block!important;padding-right:122px;}
-body.${P}-pvp .${P}-shop .shop-buy-row > input{width:42px!important;padding:2px 0 2px 6px!important;}
-body.${P}-pvp .${P}-shop .shop-buy-row > button{width:48px!important;}
-body.${P}-pvp .${P}-shop .shop-info-btn{right:104px!important;}
-body.${P}-pvp .${P}-shop .shop-name{min-height:0!important;}
-body.${P}-pvp .${P}-shop :is(.shop-price-line,.shop-stock-line){display:inline!important;font-size:12px!important;line-height:1.35!important;}
-body.${P}-pvp .${P}-shop .shop-price-line::after{content:" · ";color:#9fb0c8;}
-body.${P}-pvp .${P}-shop .shop-main > .shop-buy-row{position:absolute;width:94px!important;right:8px;top:50%;transform:translateY(-50%);margin:0!important;}
 /* Results */
 body.${P}-pvp .leader-card:is(.${P}-won,.${P}-lost,.${P}-live){border-left-width:4px!important;}
 body.${P}-pvp .leader-card.${P}-won{border-left-color:#4ade80!important;background:rgba(34,197,94,.10)!important;}
 body.${P}-pvp .leader-card.${P}-lost{border-left-color:#f87171!important;background:rgba(239,68,68,.10)!important;}
 body.${P}-pvp .leader-card.${P}-live{border-left-color:#fbbf24!important;background:rgba(251,191,36,.10)!important;}
+body.${P}-pvp .leader-card :is(.${P}-result,.${P}-when){white-space:nowrap;}
 body.${P}-pvp .leader-card.${P}-won .${P}-result{color:#4ade80;font-weight:700;}
 body.${P}-pvp .leader-card.${P}-lost .${P}-result{color:#f87171;font-weight:700;}
 body.${P}-pvp .leader-card.${P}-live .${P}-result{color:#fbbf24;font-weight:700;}
@@ -588,6 +561,53 @@ dialog.${P}-box::backdrop{background:rgba(2,6,15,.76);}
 .${P}-box-body > div > .section > :is(.section-banner,.section-header){display:none!important;}
 .${P}-box-body .member-card{padding:6px 10px!important;}
 .${P}-box-body .member-list{gap:5px!important;}
+/* Shop (0.2.9, owner): the shopkeeper as a wide, low banner, then five cards per row with the game's large pictures. */
+body.${P}-pvp .${P}-shop{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px;}
+body.${P}-pvp .${P}-shop > *{grid-column:1/-1;}
+body.${P}-pvp .${P}-shop > .section-banner{height:240px!important;margin:0!important;}
+body.${P}-pvp .${P}-shop > .section-banner > img{width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important;object-position:50% 4%!important;}
+body.${P}-pvp .${P}-shop .section-subtitle{display:none!important;}
+body.${P}-pvp .${P}-shop > .section-header{grid-column:1;margin:0!important;}
+body.${P}-pvp .${P}-shop > .section-stat-row{grid-column:2;margin:0!important;}
+body.${P}-pvp .${P}-shop .shop-list{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px!important;margin:0!important;}
+body.${P}-pvp .${P}-shop .shop-card{padding:10px!important;gap:8px!important;}
+body.${P}-pvp .${P}-shop .shop-main{gap:2px!important;}
+body.${P}-pvp .${P}-shop .shop-name{font-size:14px!important;line-height:1.3!important;min-height:2.6em!important;}
+body.${P}-pvp .${P}-shop .shop-main > .shop-buy-row{display:flex!important;flex-direction:row!important;align-items:center!important;gap:6px!important;margin:auto 0 0!important;padding-top:6px;}
+body.${P}-pvp .${P}-shop .shop-buy-row > :is(input[type="number"],button){flex:1 1 0!important;width:auto!important;min-width:0!important;height:36px!important;min-height:0!important;padding:2px 6px!important;box-sizing:border-box;}
+body.${P}-pvp .${P}-shop .shop-buy-row > button{flex-grow:1.3!important;}
+/* Party Management and Party Invitations (pvp_party.php, pvp_party_invitations.php): short header, small formation slots, slim members. */
+body.${P}-pty .hero{padding:12px 16px!important;margin-bottom:12px!important;}
+body.${P}-pty .hero h1{margin:0!important;font-size:20px!important;}
+body.${P}-pty .hero p{font-size:13px!important;line-height:1.45!important;}
+body.${P}-pty .hero-grid{display:block!important;}
+body.${P}-pty .hero-grid :is(p,.hero-card){display:none!important;}
+body.${P}-pty .hero-grid .info-row{margin-top:8px!important;}
+body.${P}-pty .top-actions{margin-bottom:10px!important;}
+body.${P}-pty .section{padding:12px 14px!important;}
+body.${P}-pty .section + .section{margin-top:12px!important;}
+body.${P}-pty :is(.section-subtitle,.section-note){margin-top:4px!important;font-size:12px!important;line-height:1.45!important;}
+body.${P}-pty .info-row{gap:6px!important;margin-top:6px!important;}
+body.${P}-pty .info-row .pill{padding:4px 10px!important;}
+body.${P}-pty :is(.party-card,.form-card,.info-box){margin-top:8px!important;padding:10px!important;}
+body.${P}-pty .party-card{grid-template-columns:72px minmax(0,1fr)!important;gap:10px!important;}
+body.${P}-pty .party-image{width:72px!important;height:72px!important;}
+body.${P}-pty .party-name{font-size:18px!important;line-height:1.2;}
+body.${P}-pty .formation-preview{gap:6px!important;margin-top:8px!important;}
+body.${P}-pty .formation-slot{min-height:0!important;padding:6px!important;gap:1px!important;border-radius:10px!important;}
+body.${P}-pty .formation-slot .muted{font-size:12px!important;}
+body.${P}-pty .formation-slot .slot-preview-name{max-width:100%;overflow-wrap:anywhere;line-height:1.2;}
+body .${P}-nopic{display:none!important;}
+body .party-card.party-card:has(> .${P}-nopic){grid-template-columns:minmax(0,1fr)!important;}
+body.${P}-pty .chat-log{padding:4px!important;}
+body.${P}-pty .chat-msg{padding:6px 8px!important;}
+body.${P}-pty .chat-msg .avatar{width:36px!important;height:36px!important;}
+body.${P}-pty .chat-text{margin-top:0!important;font-size:14px!important;}
+body.${P}-pty .member-list{gap:6px!important;margin-top:8px!important;}
+body.${P}-pty .member-card{margin-top:0!important;padding:6px 10px!important;}
+body.${P}-pty .member-card .avatar{width:38px!important;height:38px!important;}
+body.${P}-pty .member-card .meta-line{margin-top:0!important;font-size:12px!important;line-height:1.35!important;}
+body.${P}-pty .member-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));}
 /* PvP match, Party (0.2.8): the game's arrangement and formation, about 95px per fighter instead of 340px. */
 body.${P}-pvpb.party-battle{--fs:11px;--pic:44px;}
 body.${P}-pvpb.party-battle .wrap{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"hero hero" "control control" "ally enemy" "logs logs"!important;gap:10px!important;}
@@ -1898,7 +1918,8 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
             const [, how, result, rest] = clean(line.textContent).match(RESULT);
             card.classList.add(`${P}-${/won/i.test(result) ? 'won' : /lost/i.test(result) ? 'lost' : 'live'}`);
             line.dataset.vdcLine = line.textContent;
-            line.replaceChildren(how, el('span', `${P}-result`, result), rest);
+            const when = rest.match(/^ - (\S.*)$/);          // the date stays in one piece
+            line.replaceChildren(how, el('span', `${P}-result`, result), ...(when ? [el('span', `${P}-sep`, ' - '), el('span', `${P}-when`, when[1])] : [rest]));
             const pill = $(':scope > .info-pill', card), id = (clean(pill?.textContent).match(/#(\d+)/) || [])[1];
             if (!id || $('a[href*="pvp_battle.php"]', card)) continue;
             const a = el('a', `section-btn ${P}-view`, 'View battle');
@@ -1953,12 +1974,6 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
                 () => openBox('Attack patterns', forms.map(f => ({ label: kind(f), node: f })), 'tabs'));
             tuck(pattern);
         }
-        const boards = !solo ? [] : ['Solo', 'Party'].map(kind => ({ label: kind, sec: pvpSection(`${kind} Leaderboard`), rank: pill(pvpSection(`${kind} Ladder`), 'leaderboard') })).filter(b => b.sec);
-        if (boards.length) {
-            tool('🏆', 'Leaderboards', boards.map(b => `${b.label}${b.rank ? ` ${b.rank}` : ''}`).join(' · '),
-                () => openBox('Leaderboards', boards.map(b => ({ label: b.label, node: $('.leaderboard-list', b.sec) || $('.empty-message, .empty', b.sec) })), 'tabs'));
-            boards.forEach(b => tuck(b.sec));
-        }
         // Only a plain member list with links goes behind a button. With forms or buttons in it (leader, no party) the section stays:
         // the game's own confirmations open under a window like ours.
         const party = solo && pvpSection('Party Management');
@@ -1966,6 +1981,12 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
             const n = $$('.member-card', party).length;
             tool('👥', 'Party members', `${n} member${n === 1 ? '' : 's'}, invitations`, () => openBox('Party members', [{ label: '', node: party }], 'one'));
             tuck(party);
+        }
+        const boards = !solo ? [] : ['Solo', 'Party'].map(kind => ({ label: kind, sec: pvpSection(`${kind} Leaderboard`), rank: pill(pvpSection(`${kind} Ladder`), 'leaderboard') })).filter(b => b.sec);
+        if (boards.length) {
+            tool('🏆', 'Leaderboards', boards.map(b => `${b.label}${b.rank ? ` ${b.rank}` : ''}`).join(' · '),
+                () => openBox('Leaderboards', boards.map(b => ({ label: b.label, node: $('.leaderboard-list', b.sec) || $('.empty-message, .empty', b.sec) })), 'tabs'));
+            boards.forEach(b => tuck(b.sec));
         }
         if (tools.children.length) solo.after(tools);
         const shop = pvpSection('Season Shop');
@@ -2034,8 +2055,18 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         for (const [home, node] of homes) home.replaceWith(node);
         dlg.remove();
     }
+    // A party without a picture (or with one that no longer loads) shows no empty box.
+    const PARTY_PIC = '.party-card > :is(.party-image, .party-card-image)';
+    const noPic = e => e.target.classList.add(`${P}-nopic`);
+    function watchPic() {
+        for (const img of $$(PARTY_PIC)) {
+            img.addEventListener('error', noPic);
+            if (img.complete && !img.naturalWidth) img.classList.add(`${P}-nopic`);
+        }
+    }
     function removePvp() {
         closeBox();
+        $$(PARTY_PIC).forEach(n => { n.removeEventListener('error', noPic); n.classList.remove(`${P}-nopic`); });
         $$(`.${P}-pvp-new, .${P}-view`).forEach(n => n.remove());
         $$(`[data-${P}-line]`).forEach(n => { n.textContent = n.dataset.vdcLine; n.removeAttribute(`data-${P}-line`); });
         for (const c of ['won', 'lost', 'live', 'tucked', 'lay', 'shop', 'ach-sec']) $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
@@ -2114,6 +2145,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         if (PAGE === 'merchant') addMaxButtons();
         if (PAGE === 'olympus') enableDamonMax();
         if (PAGE === 'pvp') addPvp();
+        if (PAGE === 'pvp' || PAGE === 'pvp_party') watchPic();
         if (PAGE === 'pvp_battle') enableLog();
         enableXp();
     }

@@ -19,8 +19,8 @@ from the same link.
 
 | Piece | Version | Runs on | Install |
 | --- | --- | --- | --- |
-| Veyra - Mobile Interface | 0.4.37 | phones only (iPhone or Android) | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
-| Veyra - Desktop Compact | 0.2.8 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
+| Veyra - Mobile Interface | 0.4.38 | phones only (iPhone or Android) | [veyra-mobile-interface.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js) |
+| Veyra - Desktop Compact | 0.2.9 | computer only | [veyra-desktop-compact.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js) |
 | Veyra - Active Wave Suite | 0.12.0 | computer + phone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.6.0 | computer + phone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
 | Veyra \| Guild Dungeon Suite | 0.8.1 | computer + phone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
