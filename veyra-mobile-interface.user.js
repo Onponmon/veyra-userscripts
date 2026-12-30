@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.32
+// @version      0.4.33
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
@@ -172,6 +172,8 @@
  * 0.4.32 (12/29, owner's phone test): wave monsters: a tap anywhere on a card that isn't a control opens the details (iPhones
  *        ignored taps on the text; before only name and HP bar counted), ▾ beside the HP in landscape shows it. Dead cards in
  *        landscape: Claim and View side by side, as in the Guild Dungeon Suite.
+ * 0.4.33 (12/29, owner's phone test): wave monsters in landscape: the opened details are as small as the rest of the card
+ *        (full HP, then ATK, DEF and players joined as chips), and an open card keeps its width, so its neighbours stay put.
  *
  * Layout only. No game requests, no automation:
  *  - The game's own panel, Loot X row and buttons are MOVED (never cloned) into the
@@ -194,7 +196,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.32';
+    const VERSION = '0.4.33';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -2058,7 +2060,7 @@ body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minma
 ${B} .monster-container{grid-template-columns:repeat(auto-fill,minmax(max(130px,18%),1fr))!important;gap:6px!important;align-items:stretch!important;}
 ${C},${C}.${P}-sel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto;
   grid-template-areas:"thumb" "name" "hp" "hpt" "met" "loot" "act";padding:6px!important;}
-${C}.${P}-open{grid-column:span 2;grid-template-areas:"thumb" "name" "hp" "hpt" "met" "loot" "act" "race" "stats";}
+${C}.${P}-open{grid-template-areas:"thumb" "name" "hp" "hpt" "met" "loot" "act" "race" "stats";}
 ${C} > img.monster-img{width:100%!important;height:60px!important;object-position:50% 25%;}
 ${C} > h3{font-size:12.5px!important;margin:3px 0 0!important;}
 ${C} .pickWrap{grid-area:thumb;z-index:3;min-height:0;align-items:flex-start;justify-content:flex-start;padding:4px!important;
@@ -2068,6 +2070,18 @@ ${C} > .hp-bar{height:6px!important;margin:3px 0 0!important;}
 ${C} > .${P}-hp{justify-self:stretch;display:flex;justify-content:space-between;margin-top:2px!important;}
 ${C} > .${P}-hp::after{content:'▾';font-size:13px;line-height:1;}
 ${C}.${P}-open > .${P}-hp::after{content:'▴';}
+/* 0.4.33: the open details at the card's own scale: full HP on one line, then ATK, DEF and players as chips. */
+${C}.${P}-open > .monster-race-line{margin-top:4px!important;}
+${C}.${P}-open > .monster-race-line .monster-race-tag{font-size:10px!important;padding:1px 6px!important;}
+${C}.${P}-open > .monster-stats{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:5px!important;padding:5px 0 0!important;
+  border:0!important;border-top:1px solid rgba(255,255,255,.12)!important;border-radius:0!important;background:none!important;box-shadow:none!important;}
+${C} > .monster-stats .stat-row{display:flex;align-items:center;gap:3px;padding:0!important;border:0!important;}
+${C} > .monster-stats .stat-row:first-child{flex:1 0 100%;}
+${C} > .monster-stats :is(.stat-label,.stat-icon.hp,.stat-icon.atk){display:none!important;}
+${C} > .monster-stats .stat-icon{width:auto!important;height:auto!important;border:0!important;background:none!important;box-shadow:none!important;font-size:10px!important;line-height:1.2!important;}
+${C} > .monster-stats .stat-value{font-size:10px!important;line-height:1.3!important;letter-spacing:-.01em;}
+${C} > .monster-stats .stat-inline{gap:3px!important;}
+${C} > .monster-stats .mini-chip{padding:2px 4px!important;font-size:10px!important;}
 ${C} > .${P}-dt,${C} > .vws-slot.vws-slot-timer{grid-area:thumb;align-self:end;justify-self:end;z-index:4!important;margin:0 3px 3px 0!important;pointer-events:none;}
 ${C} > .vws-slot.vws-slot-timer,${C} > .${P}-dt .death-timer,${C} > .death-timer.${P}-dt{padding:1px 5px!important;font-size:10px!important;background:rgba(0,0,0,.78)!important;}
 ${C} > .vws-slot.vws-slot-metrics,${C} > .vws-slot.vws-slot-metrics.is-dead,${C} > .monster-select-row > .party-chip{margin:3px 0 0!important;}
