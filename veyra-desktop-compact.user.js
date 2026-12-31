@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Veyra - Desktop Compact
 // @namespace    veyra-local-tools
-// @version      0.2.10
+// @version      0.2.11
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-desktop-compact.user.js
 // @author       Onponmon
@@ -15,6 +15,9 @@
 // @noframes
 // ==/UserScript==
 /*
+ * 0.2.11 (2026-12-31, owner request) Inventory: the game has a new page of its own; it is left as the game draws it, our old rows
+ *   are gone. Power Crystals: point at a linked crystal and both its slot and its card under Activated Crystals light up
+ *   (the other way round too).
  * 0.2.10 (2026-12-30, owner request) Pets & Eggs: each egg shows its rarity (Legendary, Epic ...) in the game's colours. The game
  *   only says it on the player page: 13 known eggs are built in, others are remembered when a player page showing them is open.
  * 0.2.9 (2026-12-30, owner request) PvP season shop: the shopkeeper as a wide banner and five large cards per row
@@ -57,7 +60,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.2.10';
+    const VERSION = '0.2.11';
     const P = 'vdc';
     const DESKTOP = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
 
@@ -102,7 +105,7 @@
     const PAGE = (location.pathname.match(/\/(\w+)\.php$/i) || [])[1]?.toLowerCase() || '';
     const LAYOUT = new Map(Object.entries({
         game_dash: 'dash', battle: 'battle', collections: 'cards', achievements: 'cards',
-        creative_contest: 'contest', olympus: 'oly', inventory: 'items inv', pets: 'items petp', blacksmith: 'smith', merchant: 'shop',
+        creative_contest: 'contest', olympus: 'oly', pets: 'items petp', blacksmith: 'smith', merchant: 'shop',
         power_crystals: 'crys', pvp: 'pvp', pvp_battle: 'pvpb', pvp_party: 'pty', pvp_party_invitations: 'pty', adventurers_guild: 'hub adv', battle_pass: 'bp', player: 'prof', guild_join_create: 'gdir',
         black_merchant: 'bmer', legendary_forge: 'forge', legendary_decraft: 'decr', relics: 'relic', weekly_deals: 'deal', world_map: 'map',
         event_page: 'evt', event_hunt: 'hunt', guild_dungeon: 'gd-hall', guild_dungeon_location: 'gd-floor', guild_dash: 'gd-guild' })).get(PAGE);
@@ -231,9 +234,8 @@ body.${P}-oly .brontes-picker-list{gap:6px!important;margin-top:8px!important;}
 /* Built from the owner's page captures (2026-12-23). One row per thing: small picture, name, one line of facts, its
    button on the right. Only the look changes: the order, the buttons and every form are the game's own. */
 
-/* Inventory and Pets share the item row. The name comes from the item's own info button (data-name)
-   and is an element of ours: the game draws the legendary glow with ::before / ::after. The display of
-   .grid and #equipment-controls is never set here: the game folds its inventory sections with it. */
+/* Pets & Eggs: the item row. The name comes from the item's own info button (data-name)
+   and is an element of ours: the game draws the legendary glow with ::before / ::after. */
 body.${P}-items .container{padding:4px 10px!important;}
 body.${P}-items .section{margin-bottom:14px!important;}
 body.${P}-items .section-title{font-size:16px!important;margin:0 0 6px!important;text-align:left!important;min-height:28px;line-height:28px;}
@@ -244,7 +246,7 @@ body.${P}-items .slot-box:is(.legendary,.pet-card-legendary) > .${P}-iname{color
 body.${P}-items .slot-box > :is(img,.item-container,.pet-img-wrap,.empty){grid-column:1;grid-row:1/span 2;width:44px!important;height:44px!important;min-height:0!important;margin:0!important;}
 body.${P}-items .slot-box > .empty{font-size:10px!important;overflow:hidden;}
 body.${P}-items .slot-box :is(.item-container,.pet-img-wrap) > img{width:100%!important;height:100%!important;object-fit:cover;display:block;}
-body.${P}-items .slot-box > :is(.legend-badge,.equipment-type-badge,.equipment-item-name,.orb-tag){display:none!important;}
+body.${P}-items .slot-box > :is(.legend-badge,.orb-tag){display:none!important;}
 body.${P}-items .slot-box > .info-btn,body.${P}-items .slot-box > div:has(> .info-btn):not(.pet-img-wrap){grid-column:3;grid-row:1;justify-self:end;margin:0!important;}
 body.${P}-items .slot-box .info-btn{width:26px!important;height:26px!important;margin:0!important;}
 body.${P}-items .slot-box > .label{grid-column:2/-1;grid-row:2;display:flex!important;flex-wrap:wrap;align-items:center;gap:0 5px;margin:0!important;min-width:0;font-size:13px!important;font-weight:400!important;line-height:1.35;color:#b9bfda;}
@@ -255,55 +257,9 @@ body.${P}-items .slot-box .label > div{order:-1;margin:0!important;font-size:13p
 body.${P}-items .slot-box .btn{margin:0!important;min-height:30px;padding:4px 12px!important;font-size:13px!important;}
 body.${P}-items .slot-box .label > .btn{margin-left:auto!important;}
 body.${P}-items .slot-box > .btn{grid-column:3;grid-row:2;}
-body.${P}-items .slot-box > .linked-crystals{grid-column:2/-1;grid-row:3;}
-body.${P}-items .linked-crystals{margin:0!important;justify-content:flex-start!important;text-align:left!important;}
-body.${P}-items .slot-box .label > .linked-crystals{order:3;flex:1 1 100%;}
-body.${P}-items .linked-crystal-chip{margin:0!important;padding:2px 8px!important;font-size:12px!important;display:inline-block!important;}
 body.${P}-items .slot-box > .qty-badge{grid-column:2;grid-row:2;justify-self:start;margin:0!important;padding:0!important;}
 body.${P}-items .slot-box:has(> .qty-badge) > .label{grid-column:3;}
 body.${P}-items .slot-box > .pet-element-line{grid-column:2/-1;grid-row:3;justify-self:start;margin:0!important;}
-/* Inventory: narrow cards, text wrapped. The button sits under the picture, so the text has the whole right side. Four per
-   row; five in a section with nothing to press (materials, crystals). */
-body.${P}-inv .slot-box{position:relative!important;width:calc((100% - 18.4px)/4)!important;grid-template-columns:58px minmax(0,1fr) 26px;grid-template-rows:auto 1fr;align-items:start!important;column-gap:8px!important;padding:8px!important;}
-body.${P}-inv .slot-box:has(.btn){min-height:92px!important;}
-body.${P}-inv .slot-box > :is(img,.item-container,.empty){justify-self:center;grid-row:1/span 3;}
-body.${P}-inv .slot-box > .${P}-iname{font-size:13px;-webkit-line-clamp:4;}
-body.${P}-inv .slot-box > .label,body.${P}-inv .slot-box:has(> .btn) > .label{position:static!important;grid-column:2/-1;grid-row:2;font-size:12px!important;}
-body.${P}-inv .slot-box .label > div{font-size:12px!important;}
-body.${P}-inv .slot-box .btn{position:absolute!important;grid-area:auto!important;left:8px;top:56px;width:58px!important;min-height:26px;padding:3px 0!important;font-size:12px!important;text-align:center!important;}
-/* The type (and the count or level) on one line, ATK and DEF on the next. */
-body.${P}-inv .slot-box .label[data-vdc-type]::before{content:none;}
-body.${P}-inv .slot-box .label > div[data-vdc-type]{flex:1 1 100%;}
-body.${P}-inv .slot-box .label > div[data-vdc-type]::after{content:" " attr(data-vdc-type);color:#b9bfda;}
-body.${P}-inv .slot-box:has(> .btn) > .label{display:block!important;}
-body.${P}-inv .slot-box:has(> .btn) > .label > br:last-of-type{display:inline;}
-body.${P}-inv :is(.slot-box,.crystal-card) .info-btn{margin-bottom:-9px!important;}
-/* A long note under a one-line name stays clear of the info button. */
-body.${P}-inv .slot-box:has(> .label > div + div) .info-btn{margin-bottom:0!important;}
-body.${P}-inv .slot-box .label input{width:56px!important;}
-body.${P}-inv .linked-crystal-chip{font-size:11px!important;padding:2px 6px!important;}
-body.${P}-inv .slot-box:not(:has(.btn)),body.${P}-inv .crystal-card{grid-template-columns:36px minmax(0,1fr) 26px;}
-body.${P}-inv .slot-box:not(:has(.btn)) > img,body.${P}-inv .crystal-card > img{width:36px!important;height:36px!important;}
-body.${P}-inv .grid:not(:has(.btn)) > :is(.slot-box,.crystal-card){width:calc((100% - 24.5px)/5)!important;}
-@media (max-width:999px){
-body.${P}-inv .slot-box{width:calc((100% - 12.4px)/3)!important;}
-body.${P}-inv .grid:not(:has(.btn)) > :is(.slot-box,.crystal-card){width:calc((100% - 18.4px)/4)!important;}
-}
-body.${P}-inv .crystal-card{display:grid!important;grid-template-rows:auto 1fr;align-items:start;gap:2px 8px!important;min-width:0!important;min-height:0!important;height:auto!important;margin:0!important;padding:8px!important;box-sizing:border-box!important;text-align:left!important;}
-body.${P}-inv .crystal-card > .mythic-badge{display:none!important;}
-body.${P}-inv .crystal-card > img{grid-column:1;grid-row:1/span 2;}
-body.${P}-inv .crystal-card > .crystal-name{grid-column:2;grid-row:1;margin:0!important;line-height:1.25;}
-body.${P}-inv .crystal-card > div:has(> .info-btn){grid-column:3;grid-row:1;margin:0!important;}
-body.${P}-inv .crystal-card .info-btn{width:26px!important;height:26px!important;margin:0 0 -9px!important;}
-body.${P}-inv .crystal-card > .label,body.${P}-inv .crystal-card > .label > div{grid-column:2/-1;grid-row:2;margin:0!important;font-size:12px!important;}
-body.${P}-inv .set-tabs{margin:4px 0 8px!important;gap:6px!important;}
-body.${P}-inv .set-tabs .tab{padding:7px 12px!important;font-size:14px!important;white-space:nowrap;}
-body.${P}-inv #equipment-controls{padding:8px!important;margin-bottom:8px!important;}
-body.${P}-inv #equipment-controls > div{gap:6px!important;flex-wrap:nowrap!important;}
-body.${P}-inv #equipment-controls > div > div{min-width:0!important;}
-body.${P}-inv #equipment-controls > div > div:last-child{flex:none!important;}
-body.${P}-inv #equipment-controls label{display:none!important;}
-body.${P}-inv #equipment-controls :is(select,button){min-height:36px;}
 /* Pets: nothing folds. Picture (with the game's own info button), name, stats, power and EXP; under them the buttons and
    the three sigil places, small. Buttons line up along a row because the text line takes the spare height. */
 body.${P}-petp .container{max-width:1280px!important;}
@@ -474,6 +430,8 @@ body.${P}-crys .crystal-card .level-line span{font-size:12px!important;}
 body.${P}-crys .crystal-card .level-line{font-size:12px!important;margin:2px 0!important;flex-wrap:wrap;justify-content:center;gap:0 6px!important;}
 body.${P}-crys .crystal-card .btn{min-height:32px!important;padding:4px 6px!important;font-size:12px!important;}
 body.${P}-crys .crystal-card .card-actions{gap:4px!important;margin:0!important;}
+/* The pointed-at crystal: its slot and its card. */
+body.${P}-crys :is(.slot-btn,.crystal-card).${P}-lit{border-color:#ffd369!important;border-style:solid!important;box-shadow:0 0 0 2px #ffd369,0 0 16px rgba(255,211,105,.65)!important;}
 /* Adventurer's Guild (picture strips, sections, pills). */
 body.${P}-hub .page-wrap{padding:6px 10px!important;box-sizing:border-box!important;}
 body.${P}-hub .page-inner{width:100%!important;max-width:none!important;padding:0!important;margin:0!important;}
@@ -1140,7 +1098,7 @@ body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .muted:has(> a.btn){marg
         }
     }
 
-    // Inventory and Pets: the name (from the item's own info button) and type / rarity become attributes the CSS shows;
+    // Pets & Eggs: the name (from the item's own info button) and type / rarity become attributes the CSS shows;
     // pet cards also get their button row and "Copies" line marked, because those have no class of their own.
     function markItems() {
         for (const box of $$('.container .slot-box')) {
@@ -1148,15 +1106,11 @@ body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .muted:has(> a.btn){marg
             if (name && !$(`:scope > .${P}-iname`, box)) box.appendChild(el('div', `${P}-iname`, name));
             const label = $(':scope > .label', box);
             const pet = $(':scope > .pet-img-wrap', box);
-            const type = pet ? [...$$('.pet-image-badges > *', pet), $(':scope > .pet-race b', box)].map(n => clean(n?.textContent)).filter(Boolean).join(' · ')
-                : clean($(':scope > .equipment-type-badge', box)?.textContent);
+            const type = pet ? [...$$('.pet-image-badges > *', pet), $(':scope > .pet-race b', box)].map(n => clean(n?.textContent)).filter(Boolean).join(' · ') : '';
             if (label && type) label.dataset.vdcType = type;
-            // Inventory: the type stands next to the count ("x3 Boots"), above ATK and DEF.
-            const count = PAGE === 'inventory' && type && label && $$(':scope > div', label).find(d => /^x\s*[\d,.]+$/i.test(clean(d.textContent)));
-            if (count) count.dataset.vdcType = type;
             if (!pet) {
                 // Ascension items repeat their name where the others have a button.
-                if (PAGE === 'pets' && label && name && clean(label.textContent) === name) label.classList.add(`${P}-same`);
+                if (label && name && clean(label.textContent) === name) label.classList.add(`${P}-same`);
                 continue;
             }
             box.classList.add(`${P}-pet`);
@@ -1165,6 +1119,19 @@ body.${P}-gd-floor .panel > .mon:not(.v-gddlt-enhanced) .muted:has(> a.btn){marg
                 else if (!d.children[1] && /^copies\s*:/i.test(clean(d.textContent))) d.classList.add(`${P}-pet-copies`);
             }
         }
+    }
+
+    // Power Crystals (owner, 12/31): a linked crystal and its card under Activated Crystals light up together, so you see which
+    // is which. Matched by the crystal number in the game's own buttons; a crystal that isn't linked in this set lights nothing.
+    const crystalOf = n => n.getAttribute('onclick')?.match(/\b(?:openConfirmUnequip\(|openUpgradeModal\([^,]+,)\s*(\d+)/)?.[1];
+    const spotCrystal = n => [n, ...$$('[onclick]', n)].map(crystalOf).find(Boolean);
+    function lightCrystal(target) {
+        const spot = target?.closest('.slot-btn, .crystal-card');
+        const id = spot && spotCrystal(spot);
+        const pair = id ? $$('.slot-btn, .crystal-card').filter(n => spotCrystal(n) === id) : [];
+        const lit = new Set(pair.length > 1 ? pair : []);
+        $$(`.${P}-lit`).forEach(n => { if (!lit.has(n)) n.classList.remove(`${P}-lit`); });
+        lit.forEach(n => n.classList.add(`${P}-lit`));
     }
 
     // Egg rarity: the pets page doesn't say it, the player page does. Known eggs are listed here; others are remembered (this
@@ -2204,7 +2171,7 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         disableXp();
         $$(`.${P}-iname, .${P}-max, .${P}-egg`).forEach(n => n.remove());
         for (const a of ['min', 'type', 'egg']) $$(`[data-vdc-${a}]`).forEach(n => n.removeAttribute(`data-vdc-${a}`));
-        for (const c of ['card', 'done', 'open', 'pet', 'pet-acts', 'pet-copies', 'same', 'gd-desc', 'gd-open', 'gd-od']) {
+        for (const c of ['card', 'done', 'open', 'pet', 'pet-acts', 'pet-copies', 'same', 'lit', 'gd-desc', 'gd-open', 'gd-od']) {
             $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
         }
     }
@@ -2221,6 +2188,11 @@ ${S} .sc-mount-card > .sc-mount-image{grid-column:1!important;grid-row:1/span 4!
         if (e.target.closest('a, button, input, select, textarea, label')) return;
         e.target.closest(`.${P}-card, body.${P}-dash .ny-gems-shop .ny-pack-card`)?.classList.toggle(`${P}-open`);
     });
+
+    if (PAGE === 'power_crystals') {
+        document.addEventListener('pointerover', e => { if (DESKTOP.matches && e.target instanceof Element) lightCrystal(e.target); });
+        document.addEventListener('pointerout', e => { if (!e.relatedTarget) lightCrystal(null); });
+    }
 
     // At document-start even <html> may be missing: put the style in when it arrives, the classes when <body> does.
     function begin() {

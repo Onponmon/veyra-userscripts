@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Veyra - Mobile Interface
 // @namespace    veyra-local-tools
-// @version      0.4.39
+// @version      0.5.1
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-mobile-interface.user.js
 // @author       Onponmon
-// @description  Phone layout for Veyra (iPhone and Android phones, portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a compact mail chip, chat closes on a tap outside it. Home page and All Gates: compact rows and small icons. Wave pages: compact monster rows, type chips, a bottom sheet for Wave Multi Targets / Loot X, Auto Farm folded to one line, HP / Mana on one line, and a usable results popup. Battle pages: monster name + highlighted race on one line, one-row attack buttons with stamina costs, HP/MP + heal strip under them, smaller monster art, one-line folded info sections with live summaries, and a bottom bar (menu, back, quick sets / potions / chat) that holds the Wave Navigator as a previous / next strip. Guild pages: dungeon hall, instance map and Open Dungeons as compact rows, tighter dungeon floor rows. Expeditions (Dragon Realm Hunters' Lodge and runs): full-screen Lodge popup, party members as one-line rows, small icon tiles, compact item cards with one-line stats, crafting recipes as short cards (ingredient icons with have/need, tap for details; finished upgrades hidden), Loot & donations and the Guild Inventory's Donate materials as one row per item (picture, name, count; tap to donate), a compact Guild Vault header, loot as one row per drop with the timer and Confirm pinned, loot results (between levels and at the end) as one row per award (tap for the rolls), compact enemy details, and a map between battles you can see (buttons and section numbers in one row each, the run status as one line, the map tools in a row). Other pages: a slim bottom bar (menu, back, quick sets / potions / chat) instead of the floating buttons, long text clamped to 3 lines with More, tall sections fold under their heading. ☰ menu: links to Guild Dungeons, Olympus, Black Merchant, Legendary Forge, Weekly Leaderboard and Shadow Army. Merchant: a Max button for the quantity. Install on phones only.
+// @description  Phone layout for Veyra (iPhone and Android phones, portrait and landscape). Inventory, pets, shops, PvP, leaderboards and the other pages: compact rows and small pictures. Every page: swipeable top-bar stats, a compact mail chip, chat closes on a tap outside it. Home page and All Gates: compact rows and small icons. Wave pages: compact monster rows with their race, a tap on a row selects it, type chips pinned under the top bar, a bottom sheet for Wave Multi Targets / Loot X, Auto Farm and Auto Summon Timers folded to one line, HP / Mana on one line, and a usable results popup. Battle pages: monster name + highlighted race on one line, one-row attack buttons with stamina costs, HP/MP + heal strip under them, smaller monster art, one-line folded info sections with live summaries, and a bottom bar (menu, back, quick sets / potions / chat) that holds the Wave Navigator as a previous / next strip. Guild pages: dungeon hall, instance map and Open Dungeons as compact rows, tighter dungeon floor rows. Expeditions (Dragon Realm Hunters' Lodge and runs): full-screen Lodge popup, party members as one-line rows, small icon tiles, compact item cards with one-line stats, crafting recipes as short cards (ingredient icons with have/need, tap for details; finished upgrades hidden), Loot & donations and the Guild Inventory's Donate materials as one row per item (picture, name, count; tap to donate), a compact Guild Vault header, loot as one row per drop with the timer and Confirm pinned, loot results (between levels and at the end) as one row per award (tap for the rolls), compact enemy details, and a map between battles you can see (buttons and section numbers in one row each, the run status as one line, the map tools in a row). Other pages: a slim bottom bar (menu, back, quick sets / potions / chat) instead of the floating buttons, long text clamped to 3 lines with More, tall sections fold under their heading. ☰ menu: links to Guild Dungeons, Olympus, Black Merchant, Legendary Forge, Weekly Leaderboard and Shadow Army. Merchant: a Max button for the quantity. Install on phones only.
 // @match        https://demonicscans.org/*
 // @match        https://www.demonicscans.org/*
 // @match        https://veyragame.com/*
@@ -179,6 +179,14 @@
  * 0.4.35 (12/30, owner request): PvP season page: "Recent battles" button at the top opens the game's Solo and Party lists in a
  *        pop-up; wins green, losses red, "View battle" on finished matches. PvP match: each side of the battle log in its
  *        colour, a line between turns, damage highlighted; a finished match shows the whole log, whole sentences.
+ * 0.5.1 (12/31, owner request): Inventory: the game has a new page of its own; our old rows are gone and the new page is only made
+ *   tighter: a slim banner, three cards per row in portrait, in landscape the equipped gear beside the cards on every phone,
+ *   its Dashboard link as the bar's ↩ chip. Power Crystals: a tap on a linked crystal lights up its slot and its card under
+ *   Activated Crystals (the other way round too), until the next tap.
+ * 0.5.0 (12/30, planned rework with the owner): wave pages. A tap anywhere on a living monster selects it (the game's own checkbox)
+ *   and the whole row lights up; the details that opened on a tap are gone (they are behind View / Continue), the race is always
+ *   shown at the picture. Type chips stay under the top bar while you scroll. Claim beside View in portrait too. Shorter bottom
+ *   sheet in portrait. Auto Summon Timers fold to one line with the next spawn.
  * 0.4.39 (12/30, owner request): Pets & Eggs: each egg shows its rarity (Legendary, Epic ...) beside the count, in the game's
  *   colours. The game only says it on the player page: 13 known eggs are built in, others are remembered when a player page
  *   showing them is open.
@@ -218,7 +226,7 @@
 (() => {
     'use strict';
 
-    const VERSION = '0.4.39';
+    const VERSION = '0.5.1';
     const P = 'vmi';
     // 0.4.8: landscape phones too (touch screen, at most 500px tall); tablets and desktop windows are left alone.
     const PHONE = '(max-width: 600px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
@@ -308,7 +316,7 @@
         store.get('sessionStorage', FILTER_KEY, {}));
     let ui = {};                     // sheet parts
     let chipSig = '';
-    let observer = null, modalObserver = null, sizeObserver = null, statusObserver = null;
+    let observer = null, modalObserver = null, sizeObserver = null, statusObserver = null, barObserver = null;
     let tickTimer = null, scanTimer = null;
 
     function make(tag, cls, text) {
@@ -359,7 +367,9 @@ ${B} .bl-left button{min-height:40px;}
   font:600 13px/1 system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer;}
 
 /* ---------- type chips ---------- */
-#${P}-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin:0 0 2px;
+/* Pinned under the top bar while the list scrolls (0.5.0). Above everything inside a card (z 7), below every floating layer. */
+#${P}-chips{position:sticky;top:var(--${P}-top-h,0px);z-index:20;background:rgba(13,15,21,.96);border-radius:0 0 12px 12px;
+  display:flex;gap:6px;overflow-x:auto;padding:6px 6px;margin:0 0 6px;
   scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
 #${P}-chips::-webkit-scrollbar{display:none;}
 #${P}-chips[hidden]{display:none!important;}
@@ -375,23 +385,28 @@ ${B} .bl-left button{min-height:40px;}
 ${B} .monster-container{grid-template-columns:minmax(0,1fr)!important;gap:8px!important;justify-content:stretch!important;}
 ${C}{box-sizing:border-box!important;width:100%!important;max-width:none!important;justify-self:stretch!important;
   display:grid;grid-template-columns:52px minmax(0,1fr) auto; /* no !important: inline display:none (filters) must win */
-  grid-template-areas:"thumb name timer" "thumb hp hpt" "thumb met act" "loot loot loot" "race race race" "stats stats stats";
+  grid-template-areas:"thumb name timer" "thumb hp hpt" "thumb met act" "loot loot loot";
   column-gap:8px;row-gap:0;align-items:center;padding:8px 10px 8px 8px!important;text-align:left!important;
   transform:none!important;transition:none!important;}
 ${C}.${P}-sel{grid-template-columns:40px 52px minmax(0,1fr) auto;
-  grid-template-areas:"sel thumb name timer" "sel thumb hp hpt" "sel thumb met act" "sel loot loot loot" "sel race race race" "sel stats stats stats";}
+  grid-template-areas:"sel thumb name timer" "sel thumb hp hpt" "sel thumb met act" "sel loot loot loot";}
 ${C} > *{grid-column:1/-1;margin-left:0!important;margin-right:0!important;min-width:0;}
 ${C} > img.monster-img{grid-area:thumb;width:52px!important;height:52px!important;max-width:none!important;
   object-fit:cover;margin:0!important;align-self:start;}
-/* cursor: iPhones send no tap for plain text to a listener on the page unless it looks clickable. */
-${C}{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+/* A tap on the row works the game's checkbox (0.5.0). cursor: iPhones send no tap for plain text to a listener on the page
+   unless it looks clickable. The light is an inset shadow: it lies on the card's own background, under its contents. */
+${C}.${P}-sel{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+${C}.${P}-sel:has(.pickMonster:checked){border-color:#4be08a!important;
+  box-shadow:inset 0 0 0 100vmax rgba(0,255,140,.13),0 0 0 1px #4be08a!important;}
 ${C} > h3{grid-area:name;margin:0!important;font-size:14px!important;line-height:1.3!important;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-${C}.${P}-open > h3{white-space:normal;}
-${C} > .monster-race-line{grid-area:race;display:none;margin-top:6px!important;}
-${C} > .monster-stats{grid-area:stats;display:none;margin-top:6px!important;}
-${C}.${P}-open > .monster-race-line{display:block;}
-${C}.${P}-open > .monster-stats{display:block;}
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+${C} > .monster-stats{display:none!important;}
+/* Race: always shown, under the picture (landscape: on it). A little wider than the picture for "Divine Entity". */
+${C} > .monster-race-line{grid-area:thumb;align-self:end;justify-self:center;display:block!important;max-width:66px!important;
+  margin:55px -7px 0!important;padding:0!important;line-height:1!important;pointer-events:none;}
+${C} > .monster-race-line .monster-race-tag{display:block!important;box-sizing:border-box;max-width:66px;margin:0!important;padding:2px 4px!important;
+  font-size:9.5px!important;line-height:1.2!important;letter-spacing:-.01em!important;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+${C} > .monster-race-line .monster-race-caption{display:none!important;}
 ${C} > .monster-select-row{display:contents!important;}
 ${C} .pickWrap{grid-area:sel;position:static!important;align-self:stretch;justify-self:stretch;
   display:flex!important;align-items:center;justify-content:center;min-height:44px;margin:0!important;
@@ -420,6 +435,13 @@ ${C} > .${P}-lx{position:absolute;top:4px;left:4px;z-index:7;padding:2px 6px;bor
   background:rgba(0,0,0,.78);border:1px solid rgba(255,255,255,.5);color:#fff;
   font:700 11px/1.2 system-ui,-apple-system,sans-serif;pointer-events:none;}
 @media (hover:none){${C}:hover{transform:none!important;}}
+/* Dead monster: Claim (Active Wave Suite) beside View (0.5.0). Once the slot has a message (result, error) it takes a line of its own. */
+${C}:has(> .vws-slot-claim > .vws-claim-btn):not(:has(> .vws-slot-claim > .vws-claim-msg)){grid-template-columns:52px minmax(0,1fr) auto auto;
+  grid-template-areas:"thumb name timer timer" "thumb hp hpt hpt" "thumb met claim act";}
+${C}:not(:has(> .vws-slot-claim > .vws-claim-msg)) > .vws-slot-claim:has(> .vws-claim-btn){grid-area:claim;align-self:end;margin:4px 0 0!important;}
+${C}:has(> .vws-slot-claim) > .${P}-act{text-decoration:none!important;}
+${C}:has(> .vws-slot-claim) > .${P}-act button,${C} > .vws-slot-claim .vws-claim-btn{min-height:40px!important;padding:7px 10px!important;font-size:13px!important;line-height:1.2!important;white-space:nowrap;}
+${C}:has(> .vws-slot-claim) > .vws-slot.vws-slot-metrics.is-dead{flex-wrap:wrap!important;row-gap:3px!important;align-self:center;}
 
 /* Active Wave Suite slots (contract in the suite header) */
 ${C} > .vws-slot.vws-slot-timer{grid-area:timer;position:static!important;left:auto!important;top:auto!important;
@@ -481,8 +503,10 @@ ${C} > .vws-slot-loot .vws-detail,${C} > .vws-slot-loot .vws-note{flex:1 1 100%!
 #${P}-sheet #vws-warning{margin:0!important;}
 #${P}-sheet .qol-attacks{display:grid!important;grid-template-columns:repeat(var(--${P}-qn,5),minmax(0,1fr))!important;
   gap:6px!important;margin:0!important;}
-#${P}-sheet .qol-attacks::before{content:'⚡ Quick Join & Attack · stamina per target';grid-column:1/-1;
-  font-size:11px;opacity:.75;}
+#${P}-sheet .qol-attacks::before{display:none!important;}
+/* Shorter sheet (0.5.0): the timing bar is one line; its second line only with a selection (that is when it can warn). */
+#${P}-sheet #vws-warning{padding-top:4px!important;padding-bottom:4px!important;}
+${B}:not(:has(.pickMonster:checked)) #${P}-sheet #vws-warning .vws-w-detail{display:none!important;}
 #${P}-sheet .btnQuickJoinAttack{min-height:46px!important;width:auto!important;margin:0!important;
   padding:0!important;font-size:0!important;}
 #${P}-sheet .btnQuickJoinAttack::after{content:attr(data-stam);font-size:16px;font-weight:700;}
@@ -828,9 +852,8 @@ body.${P}-oly .brontes-picker-list{gap:6px!important;margin-top:8px!important;}
 /* Built from the owner's page captures (2026-12-23). One row per thing: small picture, name, one line of facts, its
    button on the right. Only the look changes: the order, the buttons and every form are the game's own. */
 
-/* Inventory and Pets share the item row. The name comes from the item's own info button (data-name)
-   and is an element of ours: the game draws the legendary glow with ::before / ::after. The display of
-   .grid and #equipment-controls is never set here: the game folds its inventory sections with it. */
+/* Pets & Eggs: the item row. The name comes from the item's own info button (data-name)
+   and is an element of ours: the game draws the legendary glow with ::before / ::after. */
 body.${P}-items .container{padding:4px 10px!important;}
 body.${P}-items .section{margin-bottom:14px!important;}
 body.${P}-items .section-title{font-size:16px!important;margin:0 0 6px!important;text-align:left!important;min-height:28px;line-height:28px;}
@@ -845,7 +868,7 @@ body.${P}-items .slot-box > :is(img,.item-container,.pet-img-wrap,.empty){grid-c
   min-height:0!important;margin:0!important;}
 body.${P}-items .slot-box > .empty{font-size:9px!important;overflow:hidden;}
 body.${P}-items .slot-box :is(.item-container,.pet-img-wrap) > img{width:100%!important;height:100%!important;object-fit:cover;display:block;}
-body.${P}-items .slot-box > :is(.legend-badge,.equipment-type-badge,.equipment-item-name,.orb-tag){display:none!important;}
+body.${P}-items .slot-box > :is(.legend-badge,.orb-tag){display:none!important;}
 body.${P}-items .slot-box > .info-btn,body.${P}-items .slot-box > div:has(> .info-btn):not(.pet-img-wrap){grid-column:3;grid-row:1;justify-self:end;margin:0!important;}
 body.${P}-items .slot-box .info-btn{width:26px!important;height:26px!important;margin:0!important;}
 body.${P}-items .slot-box > .label{grid-column:2/-1;grid-row:2;display:flex!important;flex-wrap:wrap;align-items:center;gap:0 5px;margin:0!important;
@@ -857,26 +880,33 @@ body.${P}-items .slot-box .label > div{order:-1;margin:0!important;font-size:12p
 body.${P}-items .slot-box .btn{margin:0!important;min-height:30px;padding:4px 12px!important;font-size:12px!important;}
 body.${P}-items .slot-box .label > .btn{margin-left:auto!important;}
 body.${P}-items .slot-box > .btn{grid-column:3;grid-row:2;}
-body.${P}-items .slot-box > .linked-crystals{grid-column:2/-1;grid-row:3;}
-body.${P}-items .linked-crystals{margin:0!important;justify-content:flex-start!important;text-align:left!important;}
-body.${P}-items .slot-box .label > .linked-crystals{order:3;flex:1 1 100%;}
-body.${P}-items .linked-crystal-chip{margin:0!important;padding:2px 8px!important;font-size:11px!important;display:inline-block!important;}
 body.${P}-items .slot-box > .qty-badge{grid-column:2;grid-row:2;justify-self:start;margin:0!important;padding:0!important;}
 body.${P}-items .slot-box:has(> .qty-badge) > .label{grid-column:3;}
 body.${P}-items .slot-box > .pet-element-line{grid-column:2/-1;grid-row:3;justify-self:start;margin:0!important;}
-/* Nothing to press (materials, templates): two per row. */
-body.${P}-inv .slot-box:not(:has(.btn)){width:calc(50% - 3px)!important;grid-template-columns:36px minmax(0,1fr) auto;column-gap:8px!important;}
-body.${P}-inv .slot-box:not(:has(.btn)) > img{width:36px!important;height:36px!important;}
-body.${P}-inv .slot-box:not(:has(.btn)) > .${P}-iname{font-size:12px;}
-body.${P}-inv .set-tabs{margin:4px 0 8px!important;gap:6px!important;scrollbar-width:none;}
-body.${P}-inv .set-tabs::-webkit-scrollbar{display:none;}
-body.${P}-inv .set-tabs .tab{padding:7px 12px!important;font-size:13px!important;white-space:nowrap;}
-body.${P}-inv #equipment-controls{padding:8px!important;margin-bottom:8px!important;}
-body.${P}-inv #equipment-controls > div{gap:6px!important;flex-wrap:nowrap!important;}
-body.${P}-inv #equipment-controls > div > div{min-width:0!important;}
-body.${P}-inv #equipment-controls > div > div:last-child{flex:none!important;}
-body.${P}-inv #equipment-controls label{display:none!important;}
-body.${P}-inv #equipment-controls :is(select,button){min-height:36px;}
+/* Inventory (0.5.1): the game's own page since 12/31 (#armory), only tighter: a slim banner, three or more cards per row, and in
+   landscape the equipped gear and the cards both on the first screen. */
+body.${P}-inv .vault-banner > div{height:48px!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:16px!important;padding-left:0!important;}
+body.${P}-inv .vault-banner h1{margin:0!important;}
+body.${P}-inv .vault-banner .filigree{display:none!important;}
+body.${P}-inv .armory-layout{padding-top:8px!important;}
+body.${P}-inv .rack{padding:10px 12px!important;margin-bottom:8px!important;}
+body.${P}-inv .rack-heading h2,body.${P}-inv .bag-line h2{font-size:19px!important;}
+body.${P}-inv .builds{margin-top:8px!important;}
+body.${P}-inv .choose-preset{margin:8px 0!important;}
+body.${P}-inv .gear-totals{padding:6px 0!important;margin:8px 0!important;}
+body.${P}-inv .tools{margin:8px 0!important;gap:6px!important;}
+/* 16px: Safari zooms into a smaller search box. */
+body.${P}-inv #bag-search{font-size:16px!important;}
+body.${P}-inv .bag-line{margin:8px 0!important;}
+body.${P}-inv .bag-grid{grid-template-columns:repeat(auto-fill,minmax(106px,1fr))!important;gap:6px!important;}
+body.${P}-inv .bag-item{padding:5px!important;gap:5px!important;}
+body.${P}-inv .item-art{aspect-ratio:1.4!important;}
+body.${P}-inv .item-caption{padding:0 2px!important;}
+body.${P}-inv .item-caption small{display:block;letter-spacing:0!important;line-height:1.25;}
+body.${P}-inv .item-caption strong{font-size:12px!important;line-height:1.25!important;margin-top:1px!important;}
+body.${P}-inv .attributes{font-size:12px!important;padding:0 2px!important;}
+body.${P}-inv .bag-item .btn{padding:4px 2px!important;font-size:12px!important;line-height:1.2!important;}
+body.${P}-inv .bag-item input{width:100%!important;}
 
 /* Pets: picture, name, level and stats, power, a thin EXP bar, and the Equip / Unequip button. Tap for the rest
    (Links, Promote, Ascend, Awaken, sigils). */
@@ -1034,6 +1064,9 @@ body.${P}-crys .crystal-card .level-line span{font-size:11px!important;}
 body.${P}-crys .crystal-card .level-line{font-size:11px!important;margin:2px 0!important;flex-wrap:wrap;justify-content:center;gap:0 6px!important;}
 body.${P}-crys .crystal-card .btn{min-height:32px!important;padding:4px 6px!important;font-size:11px!important;}
 body.${P}-crys .crystal-card .card-actions{gap:4px!important;margin:0!important;}
+
+/* The pointed-at crystal: its slot and its card. */
+body.${P}-crys :is(.slot-btn,.crystal-card).${P}-lit{border-color:#ffd369!important;border-style:solid!important;box-shadow:0 0 0 2px #ffd369,0 0 16px rgba(255,211,105,.65)!important;}
 
 /* PvP season and Adventurer's Guild: same skeleton (picture strips, sections, pills). */
 body.${P}-hub .page-wrap{padding:6px 10px!important;box-sizing:border-box!important;}
@@ -1569,6 +1602,15 @@ body.${P}-dash .active-players-today-note{display:none!important;}
 body.${P}-dash .active-players-today-label{font-size:12px!important;}
 body.${P}-dash .active-players-today-count{font-size:18px!important;line-height:1.3!important;}
 
+/* Auto Summon Timers fold to their title line (0.5.0), like Auto Farm. */
+${B} .${P}-as{padding:8px 10px!important;}
+${B} .${P}-as > .${P}-as-head{cursor:pointer;min-height:28px;gap:8px!important;flex-wrap:nowrap!important;-webkit-tap-highlight-color:transparent;}
+${B} .${P}-as > .${P}-as-head > :first-child{flex:none;font-size:14px;}
+${B} .${P}-as > .${P}-as-head > :not(:first-child):not(.${P}-as-sum){display:none!important;}
+.${P}-as-sum{flex:1 1 auto;min-width:0;text-align:right;font-size:12px;color:#cfd3ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
+.${P}-as-sum::after{content:' ▾';}
+.${P}-as-open .${P}-as-sum::after{content:' ▴';}
+${B} .${P}-as:not(.${P}-as-open) > :not(.${P}-as-head){display:none!important;}
 /* Wave pages: one row per auto-summon timer. */
 ${B} .auto-summon-card{display:flex!important;align-items:center;gap:8px!important;width:100%!important;max-width:none!important;min-width:0!important;
   padding:5px 8px!important;margin:0!important;box-sizing:border-box!important;border-radius:10px!important;}
@@ -2242,7 +2284,6 @@ body.${P}-pvpb.party-battle:not(.${P}-ended) #battleLogCard > .card-h{display:no
 #${P}-sheet .${P}-grab::before{margin:3px auto;}
 #${P}-sheet .${P}-head{min-height:36px;}
 #${P}-sheet .${P}-hbtn,#${P}-dock .${P}-hbtn{height:34px;}
-#${P}-sheet .qol-attacks::before{display:none;}
 #${P}-sheet .btnQuickJoinAttack{min-height:38px!important;}
 /* Collapsed: Select visible / Clear on the left, the attack buttons on the right, the timing bar under them. */
 #${P}-sheet:not([data-open="1"]) .qol-top{display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;
@@ -2294,7 +2335,19 @@ body.${P}-contest .tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important
 body.${P}-oly .damon-shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 /* 0.4.22: item, shop and list pages in landscape: two per row. */
 body.${P}-items .slot-box{width:calc(50% - 3px)!important;}
-body.${P}-inv .slot-box:not(:has(.btn)){width:calc(25% - 5px)!important;}
+/* 0.5.1: Inventory: gear and cards side by side on every phone (the game stacks them below 900px). */
+body.${P}-inv .armory-layout{display:grid!important;grid-template-columns:clamp(230px,31%,290px) minmax(0,1fr)!important;gap:12px!important;}
+body.${P}-inv .rack-slots{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;}
+body.${P}-inv .rack-slot{aspect-ratio:auto!important;height:78px!important;}
+body.${P}-inv :is(.rack-note,.gear-totals > span){display:none!important;}
+body.${P}-inv .bag-nav{display:flex!important;}
+body.${P}-inv .bag-nav button{flex-direction:row!important;min-width:max-content!important;gap:4px!important;padding:8px 4px!important;font-size:13px!important;}
+body.${P}-inv .bag-nav svg{width:15px!important;}
+@media (min-width:900px){
+body.${P}-inv .tools{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr)) minmax(0,1.2fr) 40px!important;}
+body.${P}-inv .tools.other{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.2fr) 40px!important;}
+body.${P}-inv .tools .find{grid-column:auto!important;}
+}
 body.${P}-smith .recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 body.${P}-shop .panel > .grid,body.${P}-shop .packs-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 body.${P}-crys .equipment-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
@@ -2315,32 +2368,24 @@ body.${P}-evt:has(#content > #court) :is(#foes,.pass-offers){grid-template-colum
 body.${P}-evt:has(#content > #court) #days{grid-template-columns:repeat(7,minmax(0,1fr))!important;}
 body.${P}-evt:has(#content > #court) .twins{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 12px!important;}
 /* 0.4.31: wave monsters as small cards, like the Guild Dungeon Suite's; one fits between the top bar and the sheet. The
-   picture is the select box (the game's own label laid over it); name, HP bar or HP text open the details as before. */
+   picture is the select box (the game's own label laid over it); since 0.5.0 the rest of the card selects too. */
 ${B} .monster-container{grid-template-columns:repeat(auto-fill,minmax(max(130px,18%),1fr))!important;gap:6px!important;align-items:stretch!important;}
 ${C},${C}.${P}-sel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto;
   grid-template-areas:"thumb" "name" "hp" "hpt" "met" "loot" "act";padding:6px!important;}
-${C}.${P}-open{grid-template-areas:"thumb" "name" "hp" "hpt" "met" "loot" "act" "race" "stats";}
 ${C} > img.monster-img{width:100%!important;height:60px!important;object-position:50% 25%;}
-${C} > h3{font-size:12.5px!important;margin:3px 0 0!important;}
+${C} > h3{font-size:12.5px!important;margin:3px 0 0!important;display:block;white-space:nowrap;text-overflow:ellipsis;}
+/* Pinned chips slim enough that a whole card still fits between them and the sheet. */
+#${P}-chips{padding:1px 6px!important;}
+#${P}-chips button{min-height:28px;padding:0 10px;font-size:12px;}
+/* Race in the picture's top right corner (checkbox top left, timer bottom right). */
+${C} > .monster-race-line{align-self:start;justify-self:end;margin:3px 3px 0 0!important;z-index:4;max-width:calc(100% - 34px)!important;}
+${C} > .monster-race-line .monster-race-tag{max-width:100%;background:rgba(0,0,0,.78)!important;}
+${C}:has(> .stack-badge) > .monster-race-line{margin-top:20px!important;}
 ${C} .pickWrap{grid-area:thumb;z-index:3;min-height:0;align-items:flex-start;justify-content:flex-start;padding:4px!important;
   background:none!important;border:2px solid transparent!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 ${C} .pickWrap:has(input:checked){border-color:#4be08a!important;background:rgba(0,255,140,.12)!important;}
 ${C} > .hp-bar{height:6px!important;margin:3px 0 0!important;}
-${C} > .${P}-hp{justify-self:stretch;display:flex;justify-content:space-between;margin-top:2px!important;}
-${C} > .${P}-hp::after{content:'▾';font-size:13px;line-height:1;}
-${C}.${P}-open > .${P}-hp::after{content:'▴';}
-/* 0.4.33: the open details at the card's own scale: full HP on one line, then ATK, DEF and players as chips. */
-${C}.${P}-open > .monster-race-line{margin-top:4px!important;}
-${C}.${P}-open > .monster-race-line .monster-race-tag{font-size:10px!important;padding:1px 6px!important;}
-${C}.${P}-open > .monster-stats{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:5px!important;padding:5px 0 0!important;
-  border:0!important;border-top:1px solid rgba(255,255,255,.12)!important;border-radius:0!important;background:none!important;box-shadow:none!important;}
-${C} > .monster-stats .stat-row{display:flex;align-items:center;gap:3px;padding:0!important;border:0!important;}
-${C} > .monster-stats .stat-row:first-child{flex:1 0 100%;}
-${C} > .monster-stats :is(.stat-label,.stat-icon.hp,.stat-icon.atk){display:none!important;}
-${C} > .monster-stats .stat-icon{width:auto!important;height:auto!important;border:0!important;background:none!important;box-shadow:none!important;font-size:10px!important;line-height:1.2!important;}
-${C} > .monster-stats .stat-value{font-size:10px!important;line-height:1.3!important;letter-spacing:-.01em;}
-${C} > .monster-stats .stat-inline{gap:3px!important;}
-${C} > .monster-stats .mini-chip{padding:2px 4px!important;font-size:10px!important;}
+${C} > .${P}-hp{justify-self:start;margin-top:2px!important;}
 ${C} > .${P}-dt,${C} > .vws-slot.vws-slot-timer{grid-area:thumb;align-self:end;justify-self:end;z-index:4!important;margin:0 3px 3px 0!important;pointer-events:none;}
 ${C} > .vws-slot.vws-slot-timer,${C} > .${P}-dt .death-timer,${C} > .death-timer.${P}-dt{padding:1px 5px!important;font-size:10px!important;background:rgba(0,0,0,.78)!important;}
 ${C} > .vws-slot.vws-slot-metrics,${C} > .vws-slot.vws-slot-metrics.is-dead,${C} > .monster-select-row > .party-chip{margin:3px 0 0!important;}
@@ -2357,10 +2402,9 @@ ${C} > .vws-slot-claim{margin:4px 0 0!important;}
 ${C} > .vws-slot-claim .vws-claim-btn{flex:1 1 100%;padding-left:4px!important;padding-right:4px!important;}
 /* Claim beside View. Once the slot has a message (result, error) it takes the whole width again. */
 ${C}:has(> .vws-slot-claim > .vws-claim-btn):not(:has(> .vws-slot-claim > .vws-claim-msg)){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px;
-  grid-template-areas:"thumb thumb" "name name" "hp hp" "hpt hpt" "met met" "loot loot" "claim act" "race race" "stats stats";}
-${C}:not(:has(> .vws-slot-claim > .vws-claim-msg)) > .vws-slot-claim:has(> .vws-claim-btn){grid-area:claim;align-self:stretch;margin:5px 0 0!important;}
-${C}:has(> .vws-slot-claim) > .${P}-act{text-decoration:none!important;}
-${C}:has(> .vws-slot-claim) > .${P}-act button,${C} > .vws-slot-claim .vws-claim-btn{min-height:36px!important;font-size:12px!important;white-space:nowrap;text-decoration:none!important;}
+  grid-template-areas:"thumb thumb" "name name" "hp hp" "hpt hpt" "met met" "loot loot" "claim act";}
+${C}:not(:has(> .vws-slot-claim > .vws-claim-msg)) > .vws-slot-claim:has(> .vws-claim-btn){align-self:stretch;margin:5px 0 0!important;}
+${C}:has(> .vws-slot-claim) > .${P}-act button,${C} > .vws-slot-claim .vws-claim-btn{min-height:36px!important;padding:6px 4px!important;font-size:12px!important;}
 ${T} .loot-grid .loot-stats{gap:0 6px!important;}
 ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
 }
@@ -2392,7 +2436,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
     function prepCard(card) {
         card.classList.toggle(`${P}-sel`, !!card.querySelector('.pickMonster'));
 
-        // Shortened HP text next to the bar (full numbers stay in the expanded stats).
+        // Shortened HP text next to the bar (the full numbers are behind View).
         const hp = hpText(card);
         let hpNode = card.querySelector(`:scope > .${P}-hp`);
         if (hp) {
@@ -2435,12 +2479,15 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         }
     }
 
-    function toggleOpen(event) {
+    // A tap on a living monster's row presses the game's own checkbox, so its limit of 10 and its messages stay the game's.
+    // Buttons, links and the loot strip keep their own taps; dead monsters and accounts below LV 200 have no checkbox.
+    function tapSelect(event) {
         if (!on) return;
         const target = event.target instanceof Element ? event.target : null;
         const card = target?.closest('.monster-card');
         if (!card || target.closest('a, button, label, input, select, .pickWrap, .vws-slot-loot, .vws-slot-claim')) return;
-        card.classList.toggle(`${P}-open`);
+        const box = card.querySelector('.pickMonster');
+        if (box && !box.disabled) box.click();
     }
 
     // ------------------------------------------------------------ preamble
@@ -2945,6 +2992,48 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         store.set('localStorage', AF_KEY, open);
     });
 
+    // ---------------------------------------------------- Auto Summon Timers (0.5.0)
+    // The game's timer box folds to its title line: bosses alive now and the next spawn, read from the game's own countdowns.
+    const AS_KEY = `${P}-as-open`;
+
+    function syncSummons() {
+        if (!ui.asSum) return;
+        const cards = $$('.auto-summon-card', ui.asSum.closest(`.${P}-as`));
+        const alive = cards.filter(c => c.dataset.alive === '1').length;
+        const next = cards.filter(c => c.dataset.alive !== '1').sort((a, b) => (a.dataset.nextTs || 0) - (b.dataset.nextTs || 0))[0];
+        const time = clean(next?.querySelector('.auto-summon-timer')?.textContent);
+        setText(ui.asSum, [alive ? `${alive} alive` : '', time ? `next ${time}` : ''].filter(Boolean).join(' · '));
+    }
+
+    function setupSummons() {
+        const box = $('.auto-summon-card')?.closest('.batch-loot-card');
+        const head = box?.firstElementChild;
+        if (!head || head.querySelector('.auto-summon-card')) return;
+        box.classList.add(`${P}-as`);
+        head.classList.add(`${P}-as-head`);
+        box.classList.toggle(`${P}-as-open`, store.get('localStorage', AS_KEY, false) === true);
+        ui.asSum = make('span', `${P}-as-sum`);
+        head.append(ui.asSum);
+        head.setAttribute('role', 'button');
+        head.setAttribute('aria-expanded', String(box.classList.contains(`${P}-as-open`)));
+        syncSummons();
+    }
+
+    document.addEventListener('click', e => {
+        const head = on && e.target instanceof Element ? e.target.closest(`.${P}-as-head`) : null;
+        if (!head) return;
+        const open = head.parentElement.classList.toggle(`${P}-as-open`);
+        head.setAttribute('aria-expanded', String(open));
+        store.set('localStorage', AS_KEY, open);
+    });
+
+    // Height of the game's fixed top bar, for the pinned chips.
+    function setTopHeight() {
+        const bar = $('.game-topbar');
+        const h = bar && getComputedStyle(bar).position === 'fixed' ? Math.max(0, Math.floor(bar.getBoundingClientRect().bottom)) : 0;
+        document.documentElement.style.setProperty(`--${P}-top-h`, `${h}px`);
+    }
+
     // ------------------------------------------------------- enable/disable
 
     function enable() {
@@ -2959,13 +3048,25 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         container.insertAdjacentElement('beforebegin', ui.chips);
         ui.chips.addEventListener('click', e => {
             const b = e.target instanceof Element ? e.target.closest('button[data-key]') : null;
-            if (b) setType(b.dataset.key);
+            if (!b) return;
+            const top = container.getBoundingClientRect().top;
+            const chips = ui.chips.getBoundingClientRect();
+            setType(b.dataset.key);
+            // Tapped while pinned, somewhere down the list: the filtered list starts right under the chips.
+            if (top < chips.bottom - 1) window.scrollBy(0, container.getBoundingClientRect().top - chips.bottom - 6);
         });
         chipSig = '';
 
         foldPreamble();
         setupAutoFarm();
+        setupSummons();
         buildSheet();
+        setTopHeight();
+        const bar = $('.game-topbar');
+        if (bar && typeof ResizeObserver === 'function') {
+            barObserver = new ResizeObserver(setTopHeight);
+            barObserver.observe(bar);
+        }
         prepModals();
         scan();
 
@@ -2979,7 +3080,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
             statusObserver = new MutationObserver(() => updateSub());
             statusObserver.observe(status, { childList: true, subtree: true, characterData: true });
         }
-        tickTimer = setInterval(() => { updateSub(); syncAutoFarm(); }, 1000);
+        tickTimer = setInterval(() => { updateSub(); syncAutoFarm(); syncSummons(); }, 1000);
     }
 
     function disable() {
@@ -2989,7 +3090,8 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         modalObserver?.disconnect();
         sizeObserver?.disconnect();
         statusObserver?.disconnect();
-        observer = modalObserver = sizeObserver = statusObserver = null;
+        barObserver?.disconnect();
+        observer = modalObserver = sizeObserver = statusObserver = barObserver = null;
         clearInterval(tickTimer);
         clearTimeout(scanTimer);
         tickTimer = scanTimer = null;
@@ -3000,18 +3102,20 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         created.clear();
         $('#autoFarmPanel > [role="button"]')?.removeAttribute('role');
         $('#autoFarmPanel > [aria-expanded]')?.removeAttribute('aria-expanded');
-        for (const cls of ['act', 'act-join', 'dt', 'fold', 'open', 'sel', 'af', 'af-head', 'af-open']) {
+        $$(`.${P}-as-head`).forEach(n => { n.removeAttribute('role'); n.removeAttribute('aria-expanded'); });
+        for (const cls of ['act', 'act-join', 'dt', 'fold', 'sel', 'af', 'af-head', 'af-open', 'as', 'as-head', 'as-open']) {
             $$(`.${P}-${cls}`).forEach(n => n.classList.remove(`${P}-${cls}`));
         }
         document.body.classList.remove(`${P}-on`, `${P}-info-open`);
         document.documentElement.style.removeProperty(`--${P}-sheet-h`);
+        document.documentElement.style.removeProperty(`--${P}-top-h`);
         ui = {};
         mode = null;
     }
 
     // ---------------------------------------------------------------- wiring
 
-    document.addEventListener('click', toggleOpen);
+    document.addEventListener('click', tapSelect);
     document.addEventListener('change', e => {
         if (!on || !(e.target instanceof Element)) return;
         if (e.target.id === 'fNameSel') { renderChips(); updateSub(); }
@@ -3443,6 +3547,9 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
 
     // The page's own "⬅ Back to …" link (above the battle grid; never the side drawer or our bar).
     function battleBackLink() {
+        // The new Inventory (12/31) calls its way back "Dashboard", without the word.
+        const vault = $('#armory .vault-banner a[href]');
+        if (vault) return vault;
         const grid = $('.battle-grid');
         for (const a of $$('a[href]')) {
             if (a.closest(`#sideDrawer, .game-topbar, #vwn02-root, #${P}-dock`)) continue;
@@ -3583,7 +3690,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         const link = battleBackLink();
         const linkText = link ? clean(link.textContent).replace(/^[^\p{L}]+/u, '') : '';
         // "Back to event" → "Event", "Back to wave" → "Wave", "Back to dungeon" → "Dungeon".
-        let where = (linkText.match(/^back\s+to\s+(?:the\s+)?(.+)$/i) || [])[1] || '';
+        let where = (linkText.match(/^back\s+to\s+(?:the\s+)?(.+)$/i) || [])[1] || (link?.closest('#armory') ? linkText : '');
         where = where.split(/\s+/)[0] || '';
         where = where.length > 1 && where.length <= 10 ? where[0].toUpperCase() + where.slice(1).toLowerCase() : 'Back';
         const back = el('button', `${P}-hbtn ${P}-backchip`, `↩︎ ${where}`);
@@ -3954,7 +4061,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
     const TIDY_SKIP = ['.game-topbar', '#sideDrawer', '#gcw_container', '#qsDrawer', '#battleDrawer', '#qsModal',
         '#qsModalBackdrop', '#battleDrawerBackdrop', '#qsDrawerBackdrop', '.buffs-modal', '[role="dialog"]', 'dialog',
         'details', 'nav', '[id^="vmi-"]', `.${P}-more`, '#vws-settings', '#vws-loot-modal', '#waveQolPanel',
-        '#vwn02-root', '#ecViewport', '[data-col-id]', '[data-ach-id]', '.slot-box', '.quest-row', '.adv-shop-row', '.gd-card', '.recipe-grid', 'script', 'style', 'noscript', 'template', 'svg', 'select', 'textarea',
+        '#vwn02-root', '#ecViewport', '[data-col-id]', '[data-ach-id]', '#armory', '.slot-box', '.quest-row', '.adv-shop-row', '.gd-card', '.recipe-grid', 'script', 'style', 'noscript', 'template', 'svg', 'select', 'textarea',
         'pre', 'table'].join(',');
     const INLINE = new Set('A ABBR B BDI BDO BR CITE CODE DATA DFN EM FONT I KBD MARK Q S SAMP SMALL SPAN STRONG SUB SUP TIME U VAR WBR'.split(' '));
     const PROSE_BLOCK = new Set(['P', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'DL', 'DT', 'DD']);
@@ -4066,9 +4173,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         if (sec.classList.contains(`${P}-sec`) || sec.closest(`.${P}-wall`) || !sec.isConnected) return null;
         const head = sectionHead(sec);
         // A page title (H1) heads the whole page, not a section.
-        // Inventory sections already fold on a tap of the title (the game's own, remembered): two folds would fight (0.4.22).
-        if (!head || head.tagName === 'H1' || head.matches('[data-inv-collapse-init]')
-            || (PAGE === 'inventory' && head.matches('.section-title'))) return null;
+        if (!head || head.tagName === 'H1') return null;
         const vw = document.documentElement.clientWidth || window.innerWidth;
         const r = sec.getBoundingClientRect();
         if (r.width < vw * 0.8 || r.height < 200) return null;
@@ -4259,7 +4364,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
     const PAGE = (location.pathname.match(/\/(\w+)\.php$/i) || [])[1]?.toLowerCase() || '';
     const PAGE_CLS = new Map(Object.entries({ collections: 'cards', achievements: 'cards', stats: 'stats', creative_contest: 'contest', olympus: 'oly',
         // 0.4.22, from the owner's page captures
-        inventory: 'items inv', pets: 'items petp', blacksmith: 'smith', merchant: 'shop', power_crystals: 'crys', pvp: 'hub pvp', pvp_battle: 'pvpb', pvp_party: 'pty', pvp_party_invitations: 'pty',
+        inventory: 'inv', pets: 'items petp', blacksmith: 'smith', merchant: 'shop', power_crystals: 'crys', pvp: 'hub pvp', pvp_battle: 'pvpb', pvp_party: 'pty', pvp_party_invitations: 'pty',
         adventurers_guild: 'hub adv', battle_pass: 'bp', weekly: 'week', player: 'prof', guild_join_create: 'gdir', patches: 'patch', guide: 'guide',
         // 0.4.23
         black_merchant: 'bmer', legendary_forge: 'forge', legendary_decraft: 'decr', relics: 'relic', weekly_deals: 'deal', guild_members: 'gmem',
@@ -4278,7 +4383,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         }
     }
 
-    // Inventory and Pets: the name (from the item's own info button) and type / rarity become attributes the CSS shows;
+    // Pets & Eggs: the name (from the item's own info button) and type / rarity become attributes the CSS shows;
     // pet cards also get their button row and "Copies" line marked, because those have no class of their own.
     function markItems() {
         for (const box of $$('.container .slot-box')) {
@@ -4286,8 +4391,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
             if (name && !$(`:scope > .${P}-iname`, box)) box.appendChild(el('div', `${P}-iname`, name));
             const label = $(':scope > .label', box);
             const pet = $(':scope > .pet-img-wrap', box);
-            const type = pet ? clean($('.pet-rarity-flare', pet)?.textContent)
-                : clean($(':scope > .equipment-type-badge', box)?.textContent);
+            const type = pet ? clean($('.pet-rarity-flare', pet)?.textContent) : '';
             if (label && type) label.dataset.vmiType = type;
             if (!pet) continue;
             box.classList.add(`${P}-card`, `${P}-pet`);
@@ -4296,6 +4400,19 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
                 else if (!d.children[1] && /^copies\s*:/i.test(clean(d.textContent))) d.classList.add(`${P}-pet-copies`);
             }
         }
+    }
+
+    // Power Crystals (owner, 12/31): a linked crystal and its card under Activated Crystals light up together, so you see which
+    // is which. Matched by the crystal number in the game's own buttons; a crystal that isn't linked in this set lights nothing.
+    const crystalOf = n => n.getAttribute('onclick')?.match(/\b(?:openConfirmUnequip\(|openUpgradeModal\([^,]+,)\s*(\d+)/)?.[1];
+    const spotCrystal = n => [n, ...$$('[onclick]', n)].map(crystalOf).find(Boolean);
+    function lightCrystal(target) {
+        const spot = target?.closest('.slot-btn, .crystal-card');
+        const id = spot && spotCrystal(spot);
+        const pair = id ? $$('.slot-btn, .crystal-card').filter(n => spotCrystal(n) === id) : [];
+        const lit = new Set(pair.length > 1 ? pair : []);
+        $$(`.${P}-lit`).forEach(n => { if (!lit.has(n)) n.classList.remove(`${P}-lit`); });
+        lit.forEach(n => n.classList.add(`${P}-lit`));
     }
 
     // Egg rarity: the pets page doesn't say it, the player page does. Known eggs are listed here; others are remembered (this
@@ -4633,7 +4750,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         if (BAR()) {
             document.body.classList.add(`${P}-pg`);
             const back = battleBackLink();
-            if (back && /^[^\p{L}]*back\b/iu.test(back.textContent)) {
+            if (back && (back.closest('#armory') || /^[^\p{L}]*back\b/iu.test(back.textContent))) {
                 const box = back.parentElement;
                 const alone = box !== document.body && box.children.length === 1 && clean(box.textContent) === clean(back.textContent);
                 (alone ? box : back).classList.add(`${P}-pg-back`);
@@ -4665,7 +4782,7 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         $$(`.${P}-card`).forEach(n => n.classList.remove(`${P}-card`, `${P}-done`, `${P}-open`));
         $$(`.${P}-iname, .${P}-max`).forEach(n => n.remove());
         for (const a of ['min', 'type', 'egg', 'rarity']) $$(`[data-vmi-${a}]`).forEach(n => n.removeAttribute(`data-vmi-${a}`));
-        for (const c of ['pet', 'pet-acts', 'pet-copies']) $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
+        for (const c of ['pet', 'pet-acts', 'pet-copies', 'lit']) $$(`.${P}-${c}`).forEach(n => n.classList.remove(`${P}-${c}`));
     }
 
     document.addEventListener('click', e => {
@@ -4673,6 +4790,10 @@ ${T} .loot-grid .loot-stats .chip{font-size:11px!important;}
         const card = e.target.closest(`.${P}-card`);
         if (!card || e.target.closest('a, button, input, select, textarea, label')) return;
         card.classList.toggle(`${P}-open`);
+    });
+    // The last tapped crystal stays lit, also behind the game's own dialogs and after they close.
+    if (PAGE === 'power_crystals') document.addEventListener('click', e => {
+        if (pg.on && e.target instanceof Element && !e.target.closest('.modal')) lightCrystal(e.target);
     });
 
     // ------------------------------------------------- expeditions (0.4.3)
