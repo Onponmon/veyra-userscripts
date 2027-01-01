@@ -24,7 +24,7 @@ from the same link.
 | Veyra - Active Wave Suite | 0.12.0 | computer + phone | [veyra-active-wave-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-active-wave-suite.user.js) |
 | Veyra - Battle Panel Suite | 0.6.0 | computer + phone | [veyra-battle-panel-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-battle-panel-suite.user.js) |
 | Veyra \| Guild Dungeon Suite | 0.8.1 | computer + phone | [veyra-guild-dungeon-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-guild-dungeon-suite.user.js) |
-| Veyra - Expedition Suite | 0.2.1 | computer + phone | [veyra-expedition-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js) |
+| Veyra - Expedition Suite | 0.3.0 | computer + phone | [veyra-expedition-suite.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js) |
 | Veyra - Completionist Tracker | 0.1.2 | computer only | [veyra-completionist-tracker.user.js](https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-completionist-tracker.user.js) |
 
 ## What each one does
@@ -39,7 +39,7 @@ from the same link.
 
 **Veyra | Guild Dungeon Suite**: Guild dungeon floors: monsters as picture cards, grouped into In Combat, Available to Join, Loot Available and Dead, with your damage, expected EXP and loot thresholds. Pick a monster or a target item to see what is worth joining. Loot one monster, or exactly the ones shown with "Loot these N"; the expected EXP is shown first. Discord contact: Onponmon.
 
-**Veyra - Expedition Suite**: Dragon Realm expeditions: how many of each requested item you own on the Guild Commission Forge, enemy role colours and area / lethal attack warnings on the battle board, and icons for statuses such as poison, burn and shield. Sends nothing to the game.
+**Veyra - Expedition Suite**: Dragon Realm expeditions: how many of each requested item you own on the Guild Commission Forge, enemy role colours and area / lethal attack warnings on the battle board, icons for statuses such as poison, burn and shield, and at the end of a run one list of everything you gained. Sends nothing to the game.
 
 **Veyra - Completionist Tracker**: One movable panel with your achievements, Dragon Realm quests and collections. Shows on Grakthar, Olympus and Dragon Realm wave pages, and on Dragon Realm maps and battles. Only reads; sends nothing to the game.
 

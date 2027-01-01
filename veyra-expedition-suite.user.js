@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Veyra - Expedition Suite
 // @namespace    veyra-expedition-suite
-// @version      0.2.1
+// @version      0.3.0
 // @updateURL    https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js
 // @downloadURL  https://raw.githubusercontent.com/Onponmon/veyra-userscripts/main/veyra-expedition-suite.user.js
 // @author       Onponmon
-// @description  Dragon Realm expeditions, desktop and phone. Item Count labels: on the Guild Commission Forge, how many of each requested item you own, whether you have enough, and how many you'd have left. Class Color Banners: on the run battle board, each enemy's role label as a strip in its role colour (warrior, tank, mage, healer, archer, assassin), with an orange edge on enemies about to use an area attack (cone, row…) and a red edge on lethal ones. Status Icons: an icon on each status on the board (poison, burn, bleed, interrupt, shield, guard…) and in a unit's info popup (also Smoke Step, Taunt, Weakened, Exposed). Works in Stay on iPhone too (it does not run scripts inside the Lodge popup). Read-only: one GET of the lodge's own state when the commissions view opens; nothing is ever sent.
+// @description  Dragon Realm expeditions, desktop and phone. Item Count labels: on the Guild Commission Forge, how many of each requested item you own, whether you have enough, and how many you'd have left. Class Color Banners: on the run battle board, each enemy's role label as a strip in its role colour (warrior, tank, mage, healer, archer, assassin), with an orange edge on enemies about to use an area attack (cone, row…) and a red edge on lethal ones. Status Icons: an icon on each status on the board (poison, burn, bleed, interrupt, shield, guard…) and in a unit's info popup (also Smoke Step, Taunt, Weakened, Exposed). Run Totals: when a run ends, everything you gained in it added up in one list above the game's award cards. Works in Stay on iPhone too (it does not run scripts inside the Lodge popup). Read-only: one GET of the lodge's own state when the commissions view opens; nothing is ever sent.
 // @match        https://demonicscans.org/event_hunt.php*
 // @match        https://www.demonicscans.org/event_hunt.php*
 // @match        https://veyragame.com/event_hunt.php*
@@ -19,6 +19,10 @@
 // ==/UserScript==
 
 /*
+ * 0.3.0 (user request 2027-01-01): Run Totals. The end screen ("Expedition complete", or a run that ended early) lists
+ *  every drop of the run on its own card, 8 at a time. Above it there is now one list with your own totals: your
+ *  share of the shared supplies plus the drops you won, one tile per item. Items delivered to your guild's inventory are
+ *  listed apart. The game's list stays as it is. No request: the totals come from the data the game draws its list from.
  * 0.2.1 (user report 2026-12-22): on the board the chip is now a larger icon with its count (rounds, shield
  *  points) in a badge, at the tile's left edge, halfway down; the status name is hidden (still in the page as invisible
  *  text) because the chip sat on the health bar on desktop. Unknown types keep their name showing.
@@ -49,6 +53,7 @@
 
   function attach(win, doc) {
     attachBanners(win, doc);
+    attachTotals(win, doc);
     attachCounts(win, doc);
   }
 
@@ -220,6 +225,111 @@ ${Object.entries(ICONS).map(([k, svg]) => `html .vxs-sico[data-vxs-s="${k}"]{bac
     const mark = () => { markIntents(doc); markStatuses(doc); };
     new win.MutationObserver(mark).observe(doc.body, { childList: true, subtree: true, characterData: true });
     mark();
+  }
+
+  // ---- Run Totals (0.3.0) ----
+  // The game (loot-results.js, hunt.js phaseDialog / showLootResults) draws the award cards with
+  // window.HuntLootResults.render(party, catalog), from party.run.lootHistory: every settled drop of the run.
+  //  - lot.personal: shared supplies, lot.allocations = { actor id: quantity }.
+  //  - otherwise lot.winner = the actor id that got all lot.quantity (none: passed, or taken by the NPC adjustment);
+  //    lot.guild_delivery: it went to the winner's guild inventory, not to the player.
+  //  - you = the actor whose uid is #huntBootstrap's data-user (bots excluded), as in the game's myActor().
+  // We wrap render(): the game's node comes back unchanged except for our section in front, and only once the run is
+  // over. So there is no request, no tap on "Show earlier awards", and it also shows under "Loot results" on a finished run.
+  // If the game drew the screen before this script loaded (a slow reload), "Loot results" on the map shows it.
+  const RARITY = ['mythical', 'legendary', 'epic', 'rare', 'common', 'basic'];
+  const RARITY_COLOR = { mythical: '#e0787f', legendary: '#d0b475', epic: '#a58abd', rare: '#6b9abf' }; // the game's card colours
+
+  // { kept, guild: [{ key, quantity }], drops } or null when this isn't your finished run.
+  function runTotals(party, uid) {
+    const run = party && party.run;
+    if (!run || !['cleared', 'failed'].includes(run.phase) || run.boss_test) return null;
+    const me = (run.actors || []).find(a => Number(a.uid) === uid && !a.bot);
+    const lots = (run.lootHistory || []).filter(l => l.settled === true);
+    if (!uid || !me || !lots.length) return null;
+    const kept = new Map(), guild = new Map();
+    for (const lot of lots) {
+      const n = Number(lot.personal ? (lot.allocations || {})[me.id] : lot.winner === me.id ? lot.quantity : 0) || 0;
+      if (n <= 0) continue;
+      const to = lot.guild_delivery && !lot.personal ? guild : kept;
+      to.set(lot.item, (to.get(lot.item) || 0) + n);
+    }
+    const list = m => [...m].map(([key, quantity]) => ({ key, quantity }));
+    return { kept: list(kept), guild: list(guild), drops: lots.length };
+  }
+
+  function totalsNode(doc, totals, catalog, imagePath) {
+    const el = (tag, cls, text) => { const n = doc.createElement(tag); n.className = cls; if (text != null) n.textContent = text; return n; };
+    const num = n => n.toLocaleString();
+    const grid = items => {
+      const g = el('div', 'vxs-gain-grid');
+      const rows = items.map(({ key, quantity }) => {
+        const item = (catalog && catalog.items && catalog.items[key]) || {};
+        const rank = RARITY.indexOf(item.RARITY);
+        return { quantity, rarity: item.RARITY || '', rank: rank < 0 ? RARITY.length : rank, name: item.NAME || String(key).replace(/_/g, ' '), img: imagePath(item.IMAGE_URL) };
+      }).sort((a, b) => a.rank - b.rank || b.quantity - a.quantity || a.name.localeCompare(b.name));
+      for (const r of rows) {
+        const tile = el('div', 'vxs-gain-item');
+        tile.dataset.vxsRarity = r.rarity;
+        tile.title = r.rarity ? `${r.name} (${r.rarity})` : r.name;
+        if (r.img) {
+          const img = el('img', 'vxs-gain-img');
+          img.alt = ''; img.width = 32; img.height = 32; img.decoding = 'async';
+          img.onerror = () => img.remove();
+          img.src = r.img;
+          tile.append(img);
+        }
+        tile.append(el('span', 'vxs-gain-name', r.name), el('b', 'vxs-gain-n', `×${num(r.quantity)}`));
+        g.append(tile);
+      }
+      return g;
+    };
+    const { kept, guild, drops } = totals;
+    const sum = kept.reduce((n, i) => n + i.quantity, 0);
+    const box = el('section', 'vxs-gain');
+    box.append(el('div', 'vxs-gain-title', 'What you gained this run'));
+    box.append(el('div', 'vxs-gain-sub', (kept.length ? `${num(sum)} item${sum === 1 ? '' : 's'} of ${kept.length} kind${kept.length === 1 ? '' : 's'}`
+      : 'No items went to you') + `, counted from ${num(drops)} party drop${drops === 1 ? '' : 's'}`));
+    if (kept.length) box.append(grid(kept));
+    if (guild.length) box.append(el('div', 'vxs-gain-sub', "You won these for your guild's inventory"), grid(guild));
+    return box;
+  }
+
+  const totalsCss = () => `html .vxs-gain{margin:0 0 14px;padding:10px 12px;border:1px solid #6f6242;border-radius:10px;background:#1b2125;text-align:left;}
+html .vxs-gain-title{font:600 17px/1.3 Georgia,serif;color:#eee6d4;}
+html .vxs-gain-sub{margin:2px 0 8px;font-size:12px;line-height:1.35;color:#b6c2c7;}
+html .vxs-gain-grid + .vxs-gain-sub{margin-top:10px;}
+html .vxs-gain-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:5px;}
+html .vxs-gain-item{display:flex;align-items:center;gap:8px;min-width:0;min-height:40px;box-sizing:border-box;padding:4px 8px;border-radius:6px;
+  border-left:3px solid #5a6770;background:#ffffff0a;}
+${Object.entries(RARITY_COLOR).map(([r, c]) => `html .vxs-gain-item[data-vxs-rarity="${r}"]{border-left-color:${c};}`).join('\n')}
+html .vxs-gain-img{flex:none;width:32px;height:32px;object-fit:contain;}
+html .vxs-gain-name{flex:1 1 auto;min-width:0;font-size:13px;line-height:1.2;color:#dce4e7;overflow-wrap:anywhere;}
+html .vxs-gain-n{flex:none;font-size:15px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;}
+@media ${PHONE}{html .vxs-gain{padding:8px;margin-bottom:10px;}html .vxs-gain-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;}
+  html .vxs-gain-item{padding:3px 6px;gap:6px;}}
+`;
+
+  function attachTotals(win, doc) {
+    const root = doc.documentElement;
+    const boot = doc.getElementById('huntBootstrap');
+    const loot = win.HuntLootResults;
+    if (!root || !boot || !loot || typeof loot.render !== 'function' || root.dataset.vxsGain) return;
+    root.dataset.vxsGain = win === window ? 'frame' : 'map';
+    const style = doc.createElement('style');
+    style.id = 'vxs-gain-style';
+    style.textContent = totalsCss();
+    (doc.head || root).appendChild(style);
+    const render = loot.render;
+    const imagePath = url => (typeof loot.imagePath === 'function' ? loot.imagePath(url) : null);
+    loot.render = function (party, catalog) {
+      const node = render.apply(this, arguments);
+      try {
+        const totals = runTotals(party, Number(boot.dataset.user));
+        if (totals) node.prepend(totalsNode(doc, totals, catalog, imagePath));
+      } catch (_) { /* never in the way of the game's own list */ }
+      return node;
+    };
   }
 
   // ---- Item Count labels (Commission Counts 0.2.1, unchanged) ----
